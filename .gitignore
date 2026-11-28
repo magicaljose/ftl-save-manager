@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.venv-macos/
+/build/
+/dist/
+/app/FTLSaveManager.exe
+/app/images/
+/app/config.json
+/app/meta_cache.json
+*.sav
