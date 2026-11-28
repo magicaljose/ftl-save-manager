@@ -75,25 +75,25 @@ Existing folders and saves remain available. If a saved default folder is missin
 
 ## Running from source
 
-Use Python with Tkinter available. Run `python -m tkinter` to verify the Tk installation. Pillow enables higher-quality thumbnails and the full ship art view.
+Use Python with Tkinter available. Pillow enables higher-quality thumbnails and the full ship art view.
 
 ```sh
 python -m pip install Pillow
 python -m src
 ```
 
-On Ubuntu, including Ubuntu on WSL 2, install Tk and create a virtual environment:
+On Ubuntu, install Tk and create a virtual environment:
 
 ```sh
-sudo apt install python3-tk python3-venv binutils
+sudo apt install python3-tk python3-venv
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-build.txt
+.venv/bin/python -m pip install Pillow
 .venv/bin/python -m src
 ```
 
-For WSLg testing, run those commands inside Ubuntu and use `.venv/bin/python -m tkinter` to check that Tk opens a window on the Windows desktop. The manager defaults to the native Linux save path, `$XDG_DATA_HOME/FasterThanLight/continue.sav` (usually `~/.local/share/FasterThanLight/continue.sav`). To manage a Windows copy of FTL from WSL, select its `continue.sav` and `ftl.dat` using their paths under `/mnt/c` in **Settings → Paths**.
+On Linux, the default active save path is `$XDG_DATA_HOME/FasterThanLight/continue.sav` (usually `~/.local/share/FasterThanLight/continue.sav`).
 
-On macOS, test the source app with Homebrew Python 3.13 and its Tk package. The Apple Command Line Tools Python on the test Mac uses Tk 8.5.
+On macOS, use Homebrew Python 3.13 and its Tk package:
 
 ```sh
 brew install python-tk@3.13
@@ -108,7 +108,7 @@ Check [GitHub Releases](https://github.com/magicaljose/ftl-save-manager/releases
 
 ### Windows
 
-Install Python, then run in PowerShell:
+Install Python, then run in Command Prompt or PowerShell:
 
 ```powershell
 py -m venv .venv
@@ -132,9 +132,9 @@ open dist/FTLSaveManager.app
 
 You can move `FTLSaveManager.app` to `/Applications`.
 
-### Linux and Ubuntu on WSL 2
+### Linux
 
-Run inside Ubuntu. On WSL 2, keep the build checkout on Ubuntu's filesystem to preserve Linux permissions and symlinks.
+On Ubuntu, run:
 
 ```sh
 sudo apt update
@@ -145,7 +145,7 @@ python3 -m venv .venv
 ./dist/FTLSaveManager/FTLSaveManager
 ```
 
-Keep the entire `dist/FTLSaveManager/` folder together. On WSL 2, the window opens through WSLg. For Linux distribution, build on the oldest release you intend to support so the bundle uses that release's glibc baseline.
+Keep the entire `dist/FTLSaveManager/` folder together. For Linux distribution, build on the oldest release you intend to support so the bundle uses that release's glibc baseline.
 
 The packages include fallback artwork.
 
