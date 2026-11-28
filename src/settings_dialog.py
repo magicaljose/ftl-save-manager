@@ -6,12 +6,13 @@ from .config import DEFAULT_CONFIG, save_config
 
 class SettingsDialog(tk.Toplevel):
 
-    def __init__(self, parent, config, *, show_paths=False):
+    def __init__(self, parent, config, *, save_folders=(".",), show_paths=False):
 
         super().__init__(parent)
 
         self.parent = parent
         self.config_data = config
+        self.save_folders = save_folders
 
         self.title("Settings")
         self.geometry("700x500")
@@ -96,11 +97,9 @@ class SettingsDialog(tk.Toplevel):
 
         frame = self.general_tab
 
+        default_folder = self.config_data.get("default_folder", ".")
         self.default_folder_var = tk.StringVar(
-            value=self.config_data.get(
-                "default_folder",
-                "Runs"
-            )
+            value=default_folder if default_folder in self.save_folders else "."
         )
 
         self.remember_name_var = tk.BooleanVar(
@@ -131,11 +130,7 @@ class SettingsDialog(tk.Toplevel):
         ttk.Combobox(
             frame,
             textvariable=self.default_folder_var,
-            values=[
-                "Runs",
-                "Archive",
-                "Challenge Runs"
-            ],
+            values=self.save_folders,
             state="readonly",
             width=37
         ).grid(

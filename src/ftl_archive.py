@@ -39,6 +39,18 @@ CANDIDATE_FILES = (
     "FTL Advanced Edition.app/Contents/Resources/ftl.dat",
 )
 
+LINUX_CANDIDATE_FILES = (
+    "data/ftl.dat",
+    "data/resources/ftl.dat",
+    "data/resources/resource.dat",
+    "game/data/ftl.dat",
+    "game/data/resources/ftl.dat",
+    "game/data/resources/resource.dat",
+    "game/resources/ftl.dat",
+    "game/resources/resource.dat",
+    "game/ftl.dat",
+)
+
 MAX_ENTRIES = 1_000_000
 
 
@@ -52,9 +64,12 @@ def find_archive(configured=""):
         return Path(configured)
 
     folders = CANDIDATE_DIRS if sys.platform == "win32" else additional_game_dirs()
+    names = CANDIDATE_FILES
+    if sys.platform.startswith("linux"):
+        names = LINUX_CANDIDATE_FILES + names
     for folder in folders:
 
-        for name in CANDIDATE_FILES:
+        for name in names:
 
             candidate = Path(folder) / name
 

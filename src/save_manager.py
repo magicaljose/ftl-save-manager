@@ -21,13 +21,6 @@ PRELOAD_PREFIX = "PreLoad_"
 
 class SaveManager:
 
-    SYSTEM_FOLDERS = [
-        "Autosaves",
-        "Runs",
-        "Archive",
-        "Challenge Runs"
-    ]
-
     def __init__(self, config):
 
         self.config = config
@@ -63,19 +56,11 @@ class SaveManager:
             pass
 
     def ensure_folders(self):
+        (self.archive_root / "Autosaves").mkdir(parents=True, exist_ok=True)
 
-        self.archive_root.mkdir(
-            parents=True,
-            exist_ok=True
-        )
-
-        for folder in self.SYSTEM_FOLDERS:
-
-            (
-                self.archive_root / folder
-            ).mkdir(
-                exist_ok=True
-            )
+    def default_save_folder(self):
+        folder = self.config.get("default_folder", ".")
+        return folder if folder in self.get_folders() else "."
 
     def timestamp(self):
 
@@ -154,7 +139,7 @@ class SaveManager:
                     {
                         "name": file.name,
                         "path": file,
-                        "folder": file.parent.name,
+                        "folder": "." if file.parent == self.archive_root else file.parent.name,
                         "size_kb": round(
                             stat.st_size / 1024,
                             1
@@ -246,7 +231,7 @@ class SaveManager:
     def create_manual_save(
         self,
         save_name,
-        folder="Runs"
+        folder="."
     ):
 
         if not self.active_save.exists():
@@ -635,7 +620,7 @@ class SaveManager:
                 item.name
             )
 
-        return sorted(folders)
+        return [".", *sorted(folders)]
 
     def create_folder(self, name):
 

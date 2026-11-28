@@ -4,7 +4,7 @@ A Python/Tkinter desktop app for archiving and restoring runs from *FTL: Faster 
 
 ## Getting started
 
-1. Open `FTLSaveManager.app` on macOS or run `FTLSaveManager` from its bundle directory on Linux. On Windows, open `FTLSaveManager.exe`. See [Building desktop packages](#building-desktop-packages).
+1. Open `FTLSaveManager.app` on macOS or run `FTLSaveManager` from its bundle directory on Linux. On Windows, open `FTLSaveManager.exe`. See [Downloading and building desktop packages](#downloading-and-building-desktop-packages).
 2. In **Settings → Paths**, select your active `continue.sav` and the folder where you want to keep archived saves. If `continue.sav` is missing, resume or start a run in FTL, then use **Save & Quit** to create it.
 3. Set the path to the game's `ftl.dat` for ship art, crew portraits, and ship layouts. If the path is blank, the app checks common installation folders. If discovery fails on startup, a prompt offers to open the Paths tab. Use Settings for custom locations, including OneDrive and custom Steam libraries.
 
@@ -57,7 +57,19 @@ exec "$HOME/GOG Games/FTL Faster Than Light/start.sh"
 - **Crew stats** appear when you hover over a crew member in the save details. The tooltip shows saved health, skill XP, and run counters such as repairs and combat kills.
 - **Load** replaces the active `continue.sav` with the selected archive copy. Close FTL before restoring a run, then reopen it and choose **Continue**. With **Create Backup Before Loading Save** enabled, the manager first copies the current active save to a `PreLoad_*.sav` file in `Autosaves`.
 
-The app automatically creates `Autosaves`, `Archive`, `Runs`, and `Challenge Runs` under the save folder on first launch and when you select a new save location in **Settings → Paths**. To switch locations, update **Save Archive Root** in **Settings → Paths** and click **Save**. The app leaves existing saves in the original folders. Move any saves you want to keep into the new location before deleting the original folders. Regular autosaves and pre-load backups have separate retention limits in Settings.
+The app creates `Autosaves` when you first open a save archive. Manual saves go directly in **Save Archive Root** by default. Choose `.` in a folder selector to use the archive root. You can select an existing folder or type a new folder name when saving. **Move** also lets you create a folder explicitly.
+
+```text
+Save Archive Root/
+├── My Run_<timestamp>.sav       (manual save)
+├── Autosaves/                   (created by the app)
+│   ├── <run>_<timestamp>.sav    (autosave)
+│   └── PreLoad_<timestamp>.sav  (backup before restore)
+└── <folder you choose>/         (optional)
+    └── <saved run>.sav
+```
+
+Existing folders and saves remain available. If a saved default folder is missing from the archive, the app uses the archive root. Change **Save Archive Root** in **Settings → Paths** to use another location. Existing saves stay at the previous location until you move them. Regular autosaves and pre-load backups have separate retention limits in Settings.
 
 ## Running from source
 
@@ -68,6 +80,17 @@ python -m pip install Pillow
 python -m src
 ```
 
+On Ubuntu, including Ubuntu on WSL 2, install Tk and create a virtual environment:
+
+```sh
+sudo apt install python3-tk python3-venv binutils
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-build.txt
+.venv/bin/python -m src
+```
+
+For WSLg testing, run those commands inside Ubuntu and use `.venv/bin/python -m tkinter` to check that Tk opens a window on the Windows desktop. The manager defaults to the native Linux save path, `$XDG_DATA_HOME/FasterThanLight/continue.sav` (usually `~/.local/share/FasterThanLight/continue.sav`). To manage a Windows copy of FTL from WSL, select its `continue.sav` and `ftl.dat` using their paths under `/mnt/c` in **Settings → Paths**.
+
 On macOS, test the source app with Homebrew Python 3.13 and its Tk package. The Apple Command Line Tools Python on the test Mac uses Tk 8.5.
 
 ```sh
@@ -77,16 +100,52 @@ python3.13 -m venv .venv-macos
 .venv-macos/bin/python -m src
 ```
 
-## Building desktop packages
+## Downloading and building desktop packages
 
-Run these commands in a virtual environment on the target operating system:
+Check [GitHub Releases](https://github.com/magicaljose/ftl-save-manager/releases) for a package for your OS. Extract the full package and open the app listed below. To build from source, clone the repository or download its source ZIP. Use the checkout that contains the version you want and run the commands from the repository root on the target operating system.
 
-```sh
-python -m pip install -r requirements-build.txt
-python build_app.py
+### Windows
+
+Install Python, then run in PowerShell:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+.\.venv\Scripts\python.exe build_app.py
 ```
 
-On macOS, open `dist/FTLSaveManager.app`. On Windows and Linux, distribute the entire `dist/FTLSaveManager/` directory. The bundle includes the fallback artwork. The legacy Windows `build.bat` still builds the standalone executable used by `app/LaunchFTL.bat`.
+Open `dist\FTLSaveManager\FTLSaveManager.exe` and keep the entire `dist\FTLSaveManager` folder together. The legacy `build.bat` builds the standalone executable in `app\`.
+
+### macOS
+
+With Homebrew installed, run in Terminal:
+
+```sh
+brew install python-tk@3.13
+python3.13 -m venv .venv-macos
+.venv-macos/bin/python -m pip install -r requirements-build.txt
+.venv-macos/bin/python build_app.py
+open dist/FTLSaveManager.app
+```
+
+You can move `FTLSaveManager.app` to `/Applications`.
+
+### Linux and Ubuntu on WSL 2
+
+Run inside Ubuntu. On WSL 2, keep the build checkout on Ubuntu's filesystem to preserve Linux permissions and symlinks.
+
+```sh
+sudo apt update
+sudo apt install python3-tk python3-venv binutils
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-build.txt
+.venv/bin/python build_app.py
+./dist/FTLSaveManager/FTLSaveManager
+```
+
+Keep the entire `dist/FTLSaveManager/` folder together. On WSL 2, the window opens through WSLg. For Linux distribution, build on the oldest release you intend to support so the bundle uses that release's glibc baseline.
+
+The packages include fallback artwork.
 
 Settings and metadata use per-user directories. On macOS these are under `~/Library/Application Support` and `~/Library/Caches`. On Linux they use the XDG config and cache directories. On Windows they use AppData, and settings from an existing `app/config.json` are copied on first launch.
 

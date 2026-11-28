@@ -34,6 +34,9 @@ def main():
         ]
     elif sys.platform == "win32":
         args += ["--windowed", "--icon", str(icon), "--add-data", f"{icon}:assets"]
+    elif sys.platform.startswith("linux"):
+        # Pillow loads this helper dynamically when it first draws into Tk.
+        args += ["--hidden-import", "PIL._tkinter_finder"]
     run([*args, str(root / "src" / "__main__.py")])
     if sys.platform == "darwin":
         bundle = root / "dist" / "FTLSaveManager.app"

@@ -32,7 +32,7 @@ DEFAULT_CONFIG = {
     # usual Steam/GOG install folders.
     "ftl_dat_path": "",
 
-    "default_folder": "Runs",
+    "default_folder": ".",
 
     "autosaves_enabled": True,
     "max_autosaves": 20,

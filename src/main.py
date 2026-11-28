@@ -304,7 +304,6 @@ class FTLSaveManagerApp:
         self.refresh_tree()
 
         self.start_monitor()
-        self.root.after_idle(self.prompt_for_ftl_data)
 
     # ============================================================
     # Window Persistence
@@ -502,10 +501,7 @@ class FTLSaveManagerApp:
         )
 
         self.folder_var = tk.StringVar(
-            value=self.config.get(
-                "default_folder",
-                "Runs"
-            )
+            value=self.save_manager.default_save_folder()
         )
 
         self.folder_combo = ttk.Combobox(
@@ -2054,6 +2050,7 @@ class FTLSaveManagerApp:
         dialog = SettingsDialog(
             self.root,
             self.config,
+            save_folders=self.save_manager.get_folders(),
             show_paths=show_paths,
         )
 
@@ -2076,10 +2073,7 @@ class FTLSaveManagerApp:
         )
 
         self.folder_var.set(
-            self.config.get(
-                "default_folder",
-                "Runs"
-            )
+            self.save_manager.default_save_folder()
         )
 
         self.refresh_tree()
@@ -2110,4 +2104,7 @@ def main():
         root
     )
 
+    # Let the window manager map the main window before opening a modal dialog.
+    root.wait_visibility()
+    root.after_idle(app.prompt_for_ftl_data)
     root.mainloop()
