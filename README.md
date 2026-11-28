@@ -2,6 +2,8 @@
 
 A Python/Tkinter desktop app for archiving and restoring runs from *FTL: Faster Than Light*. It can take manual snapshots, autosave when FTL writes new progress to `continue.sav`, and show the ship, crew, and sector for archived runs.
 
+**Game compatibility:** Tested only with *FTL: Advanced Edition*, GOG version 1.6.13. Compatibility with earlier editions and other builds may vary.
+
 ## Getting started
 
 1. Open `FTLSaveManager.app` on macOS or run `FTLSaveManager` from its bundle directory on Linux. On Windows, open `FTLSaveManager.exe`. See [Downloading and building desktop packages](#downloading-and-building-desktop-packages).
