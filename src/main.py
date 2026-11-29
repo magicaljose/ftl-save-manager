@@ -283,12 +283,7 @@ class FTLSaveManagerApp:
             value="All"
         )
 
-        self.save_name_var = tk.StringVar(
-            value=self.config.get(
-                "last_save_name",
-                ""
-            )
-        )
+        self.save_name_var = tk.StringVar()
 
         self.restore_window()
 
@@ -477,7 +472,7 @@ class FTLSaveManagerApp:
 
         frame = ttk.LabelFrame(
             self.root,
-            text="Manual Save"
+            text="Save"
         )
 
         frame.pack(
@@ -486,28 +481,16 @@ class FTLSaveManagerApp:
             pady=(0, 10)
         )
 
-        ttk.Label(
-            frame,
-            text="Save Name"
-        ).grid(
-            row=0,
-            column=0,
-            padx=5,
-            pady=8,
-            sticky="w"
+        ttk.Label(frame, text="Active Save Details").grid(
+            row=0, column=0, padx=5, pady=8, sticky="w"
         )
 
         ttk.Entry(
             frame,
             textvariable=self.save_name_var,
-            width=40
-        ).grid(
-            row=0,
-            column=1,
-            padx=5,
-            pady=8,
-            sticky="w"
-        )
+            width=38,
+            state="disabled"
+        ).grid(row=0, column=1, padx=5, pady=8, sticky="w")
 
         ttk.Label(
             frame,
@@ -858,41 +841,20 @@ class FTLSaveManagerApp:
     # ============================================================
 
     def quick_save(self):
+        self.save_to_selected_folder(None)
 
-        name = self.save_name_var.get().strip()
-
-        if not name:
-
-            messagebox.showwarning(
-                "Name Required",
-                "Please specify a save name."
-            )
-
-            return
-
+    def save_to_selected_folder(self, name):
         folder = self.folder_var.get()
 
         try:
 
-            self.save_manager.create_manual_save(
+            saved = self.save_manager.create_manual_save(
                 name,
                 folder
             )
 
-            if self.config.get(
-                "remember_last_save_name",
-                True
-            ):
-                self.config[
-                    "last_save_name"
-                ] = name
-
-                save_config(
-                    self.config
-                )
-
             self.status_var.set(
-                "Save created."
+                f"Save created: {saved.name}"
             )
 
             self.refresh_tree()
@@ -908,17 +870,14 @@ class FTLSaveManagerApp:
 
         name = simpledialog.askstring(
             "Save As",
-            "Save Name:"
+            "Save Name:",
+            parent=self.root
         )
 
-        if not name:
+        if not name or not name.strip():
             return
 
-        self.save_name_var.set(
-            name
-        )
-
-        self.quick_save()
+        self.save_to_selected_folder(name.strip())
 
     # ============================================================
     # Selection Helpers
@@ -1987,6 +1946,8 @@ class FTLSaveManagerApp:
         except Exception:
             pass
 
+        self.refresh_save_name()
+
         interval = (
             self.config.get(
                 "check_interval_seconds",
@@ -2003,7 +1964,13 @@ class FTLSaveManagerApp:
     # Status
     # ============================================================
 
+    def refresh_save_name(self):
+        self.save_name_var.set(
+            self.save_manager.active_save_details()
+        )
+
     def refresh_active_status(self):
+        self.refresh_save_name()
 
         mod_time = (
             self.save_manager

@@ -42,13 +42,10 @@ DEFAULT_CONFIG = {
     "minimum_autosave_interval_seconds": 600,
 
     "backup_before_load": True,
-    "remember_last_save_name": True,
 
     # "readable": Engi Cruiser B - Sector 5 - 2026-11-15_223911.sav
     # "compact":  Engi_B_Sector5_2026-11-15_223911.sav
-    "autosave_name_style": "readable",
 
-    "last_save_name": "",
 
     "window_width": 1100,
     "window_height": 750,

@@ -105,13 +105,6 @@ class SettingsDialog(tk.Toplevel):
             value=default_folder if default_folder in self.save_folders else "."
         )
 
-        self.remember_name_var = tk.BooleanVar(
-            value=self.config_data.get(
-                "remember_last_save_name",
-                True
-            )
-        )
-
         self.backup_before_load_var = tk.BooleanVar(
             value=self.config_data.get(
                 "backup_before_load",
@@ -141,18 +134,6 @@ class SettingsDialog(tk.Toplevel):
             column=0,
             padx=10,
             sticky="w"
-        )
-
-        ttk.Checkbutton(
-            frame,
-            text="Remember Last Save Name",
-            variable=self.remember_name_var
-        ).grid(
-            row=2,
-            column=0,
-            sticky="w",
-            padx=10,
-            pady=(20, 5)
         )
 
         ttk.Checkbutton(
@@ -200,13 +181,6 @@ class SettingsDialog(tk.Toplevel):
             value=self.config_data.get(
                 "minimum_autosave_interval_seconds",
                 DEFAULT_CONFIG["minimum_autosave_interval_seconds"]
-            )
-        )
-
-        self.name_style_var = tk.StringVar(
-            value=self.config_data.get(
-                "autosave_name_style",
-                "readable"
             )
         )
 
@@ -285,45 +259,6 @@ class SettingsDialog(tk.Toplevel):
             column=0,
             sticky="w",
             padx=10
-        )
-
-        ttk.Label(
-            frame,
-            text="Autosave File Naming"
-        ).grid(
-            row=7,
-            column=0,
-            sticky="w",
-            padx=10,
-            pady=(15, 0)
-        )
-
-        ttk.Combobox(
-            frame,
-            textvariable=self.name_style_var,
-            values=["readable", "compact"],
-            state="readonly",
-            width=12
-        ).grid(
-            row=8,
-            column=0,
-            sticky="w",
-            padx=10
-        )
-
-        ttk.Label(
-            frame,
-            text=(
-                "readable: Engi Cruiser B - Sector 5 - <time>.sav\n"
-                "compact:  Engi_B_Sector5_<time>.sav"
-            ),
-            foreground="gray"
-        ).grid(
-            row=9,
-            column=0,
-            sticky="w",
-            padx=10,
-            pady=(3, 0)
         )
 
     # ============================================================
@@ -596,10 +531,6 @@ class SettingsDialog(tk.Toplevel):
         ] = self.default_folder_var.get().strip()
 
         self.config_data[
-            "remember_last_save_name"
-        ] = self.remember_name_var.get()
-
-        self.config_data[
             "backup_before_load"
         ] = self.backup_before_load_var.get()
 
@@ -618,10 +549,6 @@ class SettingsDialog(tk.Toplevel):
         self.config_data[
             "minimum_autosave_interval_seconds"
         ] = self.cooldown_var.get()
-
-        self.config_data[
-            "autosave_name_style"
-        ] = self.name_style_var.get()
 
         self.config_data[
             "active_save_path"

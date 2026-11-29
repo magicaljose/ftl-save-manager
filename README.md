@@ -34,8 +34,8 @@ Clear **FTL Game Executable** and save to return to automatic detection.
 
 ## Managing saves
 
-- **Quick Save** copies the active save into the selected folder using the name you entered. **Save As** prompts for a name and uses the same selected folder.
-- **Autosaves** run while the manager is open. The manager checks the active file for changes, waits for the configured minimum interval between autosaves, and keeps recent snapshots in `Autosaves`.
+- **Quick Save** copies the active save into the selected folder using a name like `Lanius_B_2026-11-28_143025.sav`. The grayed-out **Active Save Details** field shows details from `continue.sav`, such as `Lanius Cruiser, Layout A, Sector 6`. Choose **Save As** to enter a custom name in a blank field. Custom names still get a timestamp.
+- **Autosaves** run while the manager is open. The manager checks the active file for changes, waits for the configured minimum interval between autosaves, and keeps recent snapshots in `Autosaves`. Autosaves use the same default name with an `Autosave_` prefix.
 - **Search and filters** help find archived runs by filename, folder, or parsed save details. Select a run to see its details and open **Ship Layout** when layout data is available.
 - **Crew stats** appear when you hover over a crew member in the save details. The tooltip shows saved health, skill XP, and run counters such as repairs and combat kills.
 - **Load** replaces the active `continue.sav` with the selected archive copy. Return to FTL’s main menu before restoring a run. With **Create Backup Before Loading Save** enabled, the manager first copies the current active save to a `PreLoad_*.sav` file in `Autosaves`.
@@ -46,9 +46,9 @@ The app creates `Autosaves` when you first open a save archive. Manual saves go 
 
 ```text
 Save Archive Root/
-├── My Run_<timestamp>.sav       (manual save)
+├── Lanius_B_<timestamp>.sav       (manual save)
 ├── Autosaves/                   (created by the app)
-│   ├── <run>_<timestamp>.sav    (autosave)
+│   ├── Autosave_Lanius_B_<timestamp>.sav    (autosave)
 │   └── PreLoad_<timestamp>.sav  (backup before restore)
 └── <folder you choose>/         (optional)
     └── <saved run>.sav

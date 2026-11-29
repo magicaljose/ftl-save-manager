@@ -355,14 +355,13 @@ def sanitize(name: str) -> str:
     return _ILLEGAL.sub("_", name).strip(" .")
 
 
-def build_filename(meta: Optional[SaveMeta], stamp: str, fallback_prefix: str,
-                   style: str = "readable") -> str:
-    """stamp like 2026-11-15_223911.  fallback_prefix e.g. 'Autosave' or 'Engi_2'."""
-    if meta is None:
-        return sanitize(f"{fallback_prefix}_{stamp}") + ".sav"
-    base = meta.label() if style == "readable" else meta.compact()
-    sep = " - " if style == "readable" else "_"
-    return sanitize(f"{base}{sep}{stamp}") + ".sav"
+def default_save_name(meta: Optional[SaveMeta]) -> str:
+    cruiser = (meta.compact() if meta else "") or "UnknownCruiser"
+    return sanitize(cruiser) or "UnknownCruiser"
+
+
+def build_filename(meta: Optional[SaveMeta], stamp: str, prefix: str = "") -> str:
+    return f"{prefix}{default_save_name(meta)}_{stamp}.sav"
 
 
 # Bump whenever the parser, SHIP_CLASSES or SaveMeta fields change so stale

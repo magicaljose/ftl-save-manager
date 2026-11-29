@@ -3,6 +3,7 @@ from datetime import datetime
 import hashlib
 import shutil
 import time
+from tempfile import NamedTemporaryFile
 
 from . import save_metadata
 from .config import BASE_DIR, CACHE_DIR, DEFAULT_CONFIG, LEGACY_DIR, PROJECT_DIR
@@ -11,8 +12,6 @@ COPY_RETRY_COUNT = 3
 COPY_RETRY_DELAY = 0.5
 
 INVALID_FILENAME_CHARS = '<>:"/\\|?*'
-
-NAME_STYLES = ("readable", "compact")
 
 # Backups taken before a load.  They live in the Autosaves folder but are
 # pruned separately from real autosaves (see prune_group).
@@ -228,10 +227,18 @@ class SaveManager:
 
         return results
 
+    def active_save_details(self):
+        if not self.active_save.is_file():
+            return ""
+        meta = save_metadata.parse_file(self.active_save)
+        if meta is None:
+            return "Unknown save details"
+        return f"{meta.ship_class}, Layout {meta.layout}, Sector {meta.sector}"
+
     def create_manual_save(
         self,
-        save_name,
-        folder="."
+        save_name=None,
+        folder=".",
     ):
 
         if not self.active_save.exists():
@@ -240,39 +247,7 @@ class SaveManager:
                 self.active_save
             )
 
-        save_name = self.sanitize_filename(
-            save_name
-        )
-
-        if not save_name:
-
-            save_name = "FTL_Save"
-
-        target_folder = (
-            self.archive_root / folder
-        )
-
-        target_folder.mkdir(
-            parents=True,
-            exist_ok=True
-        )
-
-        filename = (
-            f"{save_name}_{self.timestamp()}.sav"
-        )
-
-        destination = (
-            target_folder / filename
-        )
-
-        self.safe_copy(
-            self.active_save,
-            destination
-        )
-
-        self.get_meta(destination)
-
-        return destination
+        return self._archive_snapshot(self.archive_root / folder, save_name)
 
     def should_autosave(self):
 
@@ -346,102 +321,47 @@ class SaveManager:
 
     def create_autosave(self):
 
-        autosave_folder = (
-            self.archive_root / "Autosaves"
+        destination = self._archive_snapshot(
+            self.archive_root / "Autosaves", prefix="Autosave_"
         )
+        self.prune_autosaves()
+        return destination
 
-        autosave_folder.mkdir(
-            parents=True,
-            exist_ok=True
-        )
-
+    def _archive_snapshot(self, folder, save_name=None, *, prefix=""):
+        folder.mkdir(parents=True, exist_ok=True)
         stamp = self.timestamp()
 
-        style = self.config.get(
-            "autosave_name_style",
-            "readable"
-        )
-
-        if style not in NAME_STYLES:
-            style = "readable"
-
-        #
-        # Copy first, then read metadata from the COPY, then rename.
-        # The label therefore always describes exactly the bytes that
-        # were saved, even if FTL rewrites continue.sav mid-operation.
-        # The ".partial" suffix keeps half-finished files out of scans.
-        #
-        partial = (
-            autosave_folder /
-            f".Autosave_{stamp}.partial"
-        )
-
-        self.safe_copy(
-            self.active_save,
-            partial
-        )
+        # Read metadata from the copied bytes and keep incomplete saves
+        # out of library scans.
+        with NamedTemporaryFile(dir=folder, suffix=".partial", delete=False) as temp:
+            partial = Path(temp.name)
 
         try:
+            self.safe_copy(self.active_save, partial)
+            meta = save_metadata.parse_file(partial)
 
-            meta = save_metadata.parse_file(
-                partial
-            )
+            if save_name is None:
+                filename = save_metadata.build_filename(meta, stamp, prefix)
+            else:
+                name = self.sanitize_filename(save_name) or "FTL_Save"
+                filename = f"{name}_{stamp}.sav"
 
-        except Exception:
-
-            meta = None
-
-        filename = save_metadata.build_filename(
-            meta,
-            stamp,
-            "Autosave",
-            style
-        )
-
-        destination = self.unique_path(
-            autosave_folder / filename
-        )
-
-        last_exception = None
-
-        for _ in range(COPY_RETRY_COUNT):
-
-            try:
-
-                partial.replace(
-                    destination
-                )
-
-                last_exception = None
-
-                break
-
-            except Exception as ex:
-
-                last_exception = ex
-
-                time.sleep(
-                    COPY_RETRY_DELAY
-                )
-
-        if last_exception is not None:
-
-            try:
-                partial.unlink()
-            except Exception:
-                pass
-
-            raise last_exception
+            destination = self.unique_path(folder / filename)
+            for attempt in range(COPY_RETRY_COUNT):
+                try:
+                    partial.replace(destination)
+                    break
+                except OSError:
+                    if attempt == COPY_RETRY_COUNT - 1:
+                        raise
+                    time.sleep(COPY_RETRY_DELAY)
+        finally:
+            partial.unlink(missing_ok=True)
 
         try:
-            self.meta_cache.put(
-                destination,
-                meta
-            )
-        except Exception:
+            self.meta_cache.put(destination, meta)
+        except OSError:
             pass
-
-        self.prune_autosaves()
 
         return destination
 
