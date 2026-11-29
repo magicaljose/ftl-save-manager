@@ -6,8 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PyInstaller.__main__ import run
-
 from src.version import APP_VERSION
 
 
@@ -27,6 +25,16 @@ def main():
         "--add-data", f"{assets / 'images'}:assets/images",
     ]
     if sys.platform == "darwin":
+        try:
+            from tkinter import TkVersion
+        except ImportError:
+            TkVersion = 0
+        if TkVersion < 8.6:
+            raise SystemExit(
+                "The macOS build requires Tk 8.6 or newer. "
+                "Create a fresh virtual environment with Homebrew Python 3.13 "
+                "and python-tk@3.13, as described in README.md."
+            )
         args += [
             "--windowed",
             "--osx-bundle-identifier", "com.ftlsavemanager.app",
@@ -37,6 +45,8 @@ def main():
     elif sys.platform.startswith("linux"):
         # Pillow loads this helper dynamically when it first draws into Tk.
         args += ["--hidden-import", "PIL._tkinter_finder"]
+    from PyInstaller.__main__ import run
+
     run([*args, str(root / "src" / "__main__.py")])
     if sys.platform == "darwin":
         bundle = root / "dist" / "FTLSaveManager.app"
