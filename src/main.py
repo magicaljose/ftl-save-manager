@@ -443,17 +443,17 @@ class FTLSaveManagerApp:
         self.refresh_active_status()
 
     def launch_ftl(self):
-        configured = self.config.get("game_executable_path", "").strip()
+        configured = (self.config.get("game_executable_path") or "").strip()
         try:
             path = (
                 Path(configured).expanduser()
                 if configured
-                else find_game_executable(find_archive(self.config.get("ftl_dat_path", "")))
+                else find_game_executable(self.find_game_archive(), self.config["game_folder"])
             )
             if path is not None:
                 launch_game(path)
                 return
-            detail = "FTL Save Manager couldn't find the game executable near ftl.dat."
+            detail = "FTL Save Manager couldn't find a launcher for your game installation."
         except (OSError, RuntimeError) as error:
             detail = str(error)
 
@@ -1000,12 +1000,7 @@ class FTLSaveManagerApp:
 
             self.crew_archive_tried = True
 
-            path = find_archive(
-                self.config.get(
-                    "ftl_dat_path",
-                    ""
-                )
-            )
+            path = self.find_game_archive()
 
             if path is None:
 
@@ -2017,8 +2012,13 @@ class FTLSaveManagerApp:
     # Settings
     # ============================================================
 
+    def find_game_archive(self):
+        return find_archive(
+            self.config["game_folder"], legacy_archive=self.config.get("ftl_dat_path")
+        )
+
     def prompt_for_ftl_data(self):
-        if find_archive(self.config.get("ftl_dat_path", "")) is not None:
+        if self.find_game_archive() is not None:
             return
 
         if messagebox.askyesno(
@@ -2026,7 +2026,7 @@ class FTLSaveManagerApp:
             "FTL Save Manager couldn't find ftl.dat. You can still save "
             "and restore runs. Ship artwork, crew portraits, and ship "
             "layouts need the game data file.\n\n"
-            "Open Settings → Paths to locate it?",
+            "Open Settings → Paths to select your FTL installation folder?",
             parent=self.root,
         ):
             self.open_settings(show_paths=True)

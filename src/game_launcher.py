@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 
 def is_game_executable(path):
@@ -13,22 +14,27 @@ def is_game_executable(path):
     return path.is_file() and os.access(path, os.X_OK)
 
 
-def find_game_executable(archive):
-    if archive is None:
+def find_game_executable(archive, game_folder=""):
+    root = Path(game_folder).expanduser().absolute() if game_folder else None
+    if archive is None and root is None:
         return None
 
-    folder = archive.absolute().parent
     if sys.platform == "darwin":
+        bundles = list(archive.absolute().parents) if archive is not None else []
+        if root is not None:
+            bundles.extend((root, root / "FTL.app", root / "FTL Advanced Edition.app"))
         return next(
-            (parent for parent in archive.absolute().parents
-             if parent.suffix.lower() == ".app" and is_game_executable(parent)),
+            (path for path in bundles if path.suffix.lower() == ".app" and is_game_executable(path)),
             None,
         )
 
-    folders = [folder]
-    while folder.name.casefold() in {"resources", "data", "game"}:
-        folder = folder.parent
+    folders = []
+    if archive is not None:
+        folder = archive.absolute().parent
         folders.append(folder)
+        while folder != root and folder.name.casefold() in {"resources", "data", "game"}:
+            folder = folder.parent
+            folders.append(folder)
 
     if sys.platform == "win32":
         names = ("FTLGame.exe", "FTL.exe")
@@ -37,7 +43,10 @@ def find_game_executable(archive):
         folders.reverse()
         names = ("start.sh", "FTL", "FTL.amd64", "FTL.x86")
 
-    for folder in folders:
+    if root is not None:
+        folders = [root, *folders, root / "game", root / "data", root / "game" / "data"]
+
+    for folder in dict.fromkeys(folders):
         for name in names:
             candidate = folder / name
             if is_game_executable(candidate):

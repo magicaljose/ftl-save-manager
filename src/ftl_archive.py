@@ -31,19 +31,25 @@ CANDIDATE_DIRS = (
 )
 
 CANDIDATE_FILES = (
+    "Contents/Resources/ftl.dat",
+    "Contents/Resources/resource.dat",
     "resources/ftl.dat",
     "resources/resource.dat",
     "ftl.dat",
+    "resource.dat",
     "FTL.app/Contents/Resources/ftl.dat",
     "FTL.app/Contents/Resources/resource.dat",
     "FTL Advanced Edition.app/Contents/Resources/ftl.dat",
+    "FTL Advanced Edition.app/Contents/Resources/resource.dat",
 )
 
 LINUX_CANDIDATE_FILES = (
     "data/ftl.dat",
+    "data/resource.dat",
     "data/resources/ftl.dat",
     "data/resources/resource.dat",
     "game/data/ftl.dat",
+    "game/data/resource.dat",
     "game/data/resources/ftl.dat",
     "game/data/resources/resource.dat",
     "game/resources/ftl.dat",
@@ -54,16 +60,16 @@ LINUX_CANDIDATE_FILES = (
 MAX_ENTRIES = 1_000_000
 
 
-def find_archive(configured=""):
-    """The archive to use: the configured file if it exists, otherwise the
-    first one found in a common install folder.  None if there is none."""
+def find_archive(game_folder="", *, legacy_archive=""):
+    """Find the archive in the selected install or in common install folders."""
+    if legacy_archive:
+        archive = Path(legacy_archive).expanduser()
+        if archive.is_file():
+            return archive
 
-    configured = (configured or "").strip()
-
-    if configured and Path(configured).is_file():
-        return Path(configured)
-
-    folders = CANDIDATE_DIRS if sys.platform == "win32" else additional_game_dirs()
+    folders = (Path(game_folder).expanduser(),) if game_folder else ()
+    if not game_folder or legacy_archive:
+        folders += CANDIDATE_DIRS if sys.platform == "win32" else additional_game_dirs()
     names = CANDIDATE_FILES
     if sys.platform.startswith("linux"):
         names = LINUX_CANDIDATE_FILES + names

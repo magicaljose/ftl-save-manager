@@ -6,9 +6,9 @@ A Python/Tkinter desktop app for archiving and restoring runs from *FTL: Faster 
 
 ## Getting started
 
-1. Open `FTLSaveManager.app` on macOS or run `FTLSaveManager` from its bundle directory on Linux. On Windows, open `FTLSaveManager.exe`. See [Downloading and building desktop packages](#downloading-and-building-desktop-packages).
+1. [Run the app from source](#running-from-source) or [build and launch a desktop package](#building-desktop-packages-from-source) for your operating system.
 2. On first launch, confirm the default save archive folder or choose another. The app creates `Autosaves` inside the folder you select. In **Settings → Paths**, select your active `continue.sav`. If it's missing, resume or start a run in FTL, then use **Save & Quit** to create it.
-3. Set the path to the game's `ftl.dat` for ship art, crew portraits, and ship layouts. If the path is blank, the app checks common installation folders. If discovery fails on startup, a prompt offers to open the Paths tab. Use Settings for custom locations, including OneDrive and custom Steam libraries.
+3. For a custom game location, set **FTL Installation Folder** under **Settings → Paths**. The app uses it to find the launcher and the game data for ship art, crew portraits, and ship layouts. Leave it blank to check common installation locations. If the app can't find the data on startup, it offers to open the Paths tab.
 4. Click **Launch FTL** next to **Settings** to start the game. See [Launching FTL](#launching-ftl) if you need to set the game path manually.
 
 ## Install and archive locations
@@ -25,12 +25,12 @@ Use **Settings → Paths** to change the archive folder, including to a OneDrive
 
 ## Launching FTL
 
-**Launch FTL** looks for the game executable near the selected or auto-detected `ftl.dat`. If the game cannot be found, the app offers to open **Settings → Paths**.
+**Launch FTL** uses the selected or auto-detected game installation. If the launcher cannot be found, the app offers to open **Settings → Paths**.
 
-1. Under **FTL Game Executable**, select `FTLGame.exe` on Windows, the FTL `.app` on macOS, or your game's Linux executable or launch script (such as `start.sh`).
+1. Under **FTL Installation Folder**, select the top-level game folder on Windows or Linux, or the FTL `.app` bundle or its containing folder on macOS. Game data can live in a subfolder such as `resources`, `game/data`, or `Contents/Resources`.
 2. Click **Save**, then click **Launch FTL**.
 
-Clear **FTL Game Executable** and save to return to automatic detection.
+Clear **FTL Installation Folder** and save to return to automatic detection.
 
 ## Managing saves
 
@@ -65,7 +65,7 @@ python -m pip install Pillow
 python -m src
 ```
 
-On Ubuntu, install Tk and create a virtual environment:
+On Ubuntu, including WSL, run these commands from the repository root. The last line launches FTL Save Manager using the virtual environment.
 
 ```sh
 sudo apt install python3-tk python3-venv
@@ -85,15 +85,11 @@ python3.13 -m venv .venv-macos
 .venv-macos/bin/python -m src
 ```
 
-## Downloading and building desktop packages
+## Building desktop packages from source
 
-Check [GitHub Releases](https://github.com/magicaljose/ftl-save-manager/releases) for a package for your OS. Extract the full package and open the app listed below. To build from source, clone the repository or download its source ZIP. Use the checkout that contains the version you want and run the commands from the repository root on the target operating system.
+Clone the repository or download and extract its source ZIP. Run the build commands from the repository root on the target operating system.
 
 ### Windows
-
-If a Windows ZIP is available on [GitHub Releases](https://github.com/magicaljose/ftl-save-manager/releases), extract the whole ZIP and double-click `FTLSaveManager.exe` inside the extracted folder.
-
-To build from source:
 
 1. Install Python 3 for Windows with Tcl/Tk and pip.
 2. Double-click `build.bat` in the source folder, or run `build.bat` in Command Prompt to see the build output. The script creates its own Python environment and installs the build dependencies.
@@ -115,9 +111,10 @@ You can move `FTLSaveManager.app` to `/Applications`.
 
 ### Linux
 
-On Ubuntu, run:
+On Ubuntu, including Ubuntu under WSL, open a Linux terminal and change into the extracted or cloned FTL Save Manager source directory (the folder containing `build_app.py` and `requirements-build.txt`). Create `.venv` and run the build from that directory.
 
 ```sh
+cd /path/to/ftl-save-manager
 sudo apt update
 sudo apt install python3-tk python3-venv binutils
 python3 -m venv .venv

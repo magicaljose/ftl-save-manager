@@ -28,10 +28,8 @@ DEFAULT_CONFIG = {
     "active_save_path": str(default_active_save()),
     "archive_root": str(default_archive_root()),
 
-    # FTL's ftl.dat (crew pictures are read from it).  Empty = look in the
-    # usual Steam/GOG install folders.
-    "ftl_dat_path": "",
-    "game_executable_path": "",
+    # Empty means search common platform-specific install locations.
+    "game_folder": "",
 
     "default_folder": ".",
 
@@ -59,6 +57,21 @@ def _merge_defaults(user_config):
     merged = DEFAULT_CONFIG.copy()
 
     merged.update(user_config)
+
+    # Show the inferred install folder while preserving custom file overrides
+    # until the user changes the folder in Settings.
+    if "game_folder" not in user_config:
+        executable = (user_config.get("game_executable_path") or "").strip()
+        archive = (user_config.get("ftl_dat_path") or "").strip()
+        if archive or executable:
+            path = Path(archive or executable)
+            folder = next(
+                (part for part in (path, *path.parents) if part.suffix.lower() == ".app"),
+                path.parent,
+            )
+            while folder.name.casefold() in {"resources", "data", "game"}:
+                folder = folder.parent
+            merged["game_folder"] = str(folder)
 
     return merged
 

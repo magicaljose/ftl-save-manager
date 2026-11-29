@@ -1,10 +1,8 @@
-import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 from .config import DEFAULT_CONFIG, save_config
-from .game_launcher import is_game_executable
 
 
 class SettingsDialog(tk.Toplevel):
@@ -284,12 +282,7 @@ class SettingsDialog(tk.Toplevel):
             )
         )
 
-        self.ftl_dat_var = tk.StringVar(
-            value=self.config_data.get(
-                "ftl_dat_path",
-                ""
-            )
-        )
+        self.game_folder_var = tk.StringVar(value=self.config_data["game_folder"])
 
         ttk.Label(
             frame,
@@ -355,68 +348,18 @@ class SettingsDialog(tk.Toplevel):
             padx=5
         )
 
-        ttk.Label(
-            frame,
-            text="FTL Game Data File (ftl.dat) - for crew and ship pictures"
-        ).grid(
-            row=4,
-            column=0,
-            sticky="w",
-            padx=10,
-            pady=(20, 5)
+        ttk.Label(frame, text="FTL Installation Folder").grid(
+            row=4, column=0, sticky="w", padx=10, pady=(20, 5)
         )
-
-        ttk.Entry(
-            frame,
-            textvariable=self.ftl_dat_var,
-            width=1
-        ).grid(
-            row=5,
-            column=0,
-            padx=(10, 5),
-            sticky="ew"
+        ttk.Entry(frame, textvariable=self.game_folder_var, width=1).grid(
+            row=5, column=0, sticky="ew", padx=(10, 5)
         )
-
-        ttk.Button(
-            frame,
-            text="Browse",
-            command=self.browse_ftl_dat
-        ).grid(
-            row=5,
-            column=1,
-            padx=5
-        )
-
-        ttk.Label(
-            frame,
-            text=(
-                "Leave empty to look in the usual Steam / GOG "
-                "install folders."
-            ),
-            foreground="gray"
-        ).grid(
-            row=6,
-            column=0,
-            sticky="w",
-            padx=10,
-            pady=(3, 0)
-        )
-
-        self.game_executable_var = tk.StringVar(
-            value=self.config_data.get("game_executable_path", "")
-        )
-        ttk.Label(frame, text="FTL Game Executable").grid(
-            row=7, column=0, sticky="w", padx=10, pady=(20, 5)
-        )
-        ttk.Entry(frame, textvariable=self.game_executable_var, width=1).grid(
-            row=8, column=0, sticky="ew", padx=(10, 5)
-        )
-        ttk.Button(frame, text="Browse", command=self.browse_game_executable).grid(
-            row=8, column=1, padx=5
+        ttk.Button(frame, text="Browse", command=self.browse_game_folder).grid(
+            row=5, column=1, padx=5
         )
         ttk.Label(
-            frame, text="Leave empty to look next to ftl.dat.", foreground="gray"
-        ).grid(row=9, column=0, sticky="w", padx=10, pady=(3, 0))
+            frame, text="Leave empty to search common install locations.", foreground="gray"
+        ).grid(row=6, column=0, sticky="w", padx=10, pady=(3, 0))
 
     # ============================================================
     # Browse Helpers
@@ -450,31 +393,10 @@ class SettingsDialog(tk.Toplevel):
                 path
             )
 
-    def browse_ftl_dat(self):
-
-        path = filedialog.askopenfilename(
-            title="Select FTL's ftl.dat",
-            filetypes=[
-                ("FTL data", "*.dat"),
-                ("All Files", "*.*")
-            ]
-        )
-
+    def browse_game_folder(self):
+        path = filedialog.askdirectory(title="Select the FTL Installation Folder", parent=self)
         if path:
-
-            self.ftl_dat_var.set(
-                path
-            )
-
-    def browse_game_executable(self):
-        filetypes = [("Windows executable", "*.exe")] if sys.platform == "win32" else [
-            ("All files", "*")
-        ]
-        path = filedialog.askopenfilename(
-            title="Select the FTL Game Executable", filetypes=filetypes, parent=self
-        )
-        if path:
-            self.game_executable_var.set(path)
+            self.game_folder_var.set(path)
 
     # ============================================================
     # Validation
@@ -502,16 +424,16 @@ class SettingsDialog(tk.Toplevel):
 
             return False
 
-        game_path = self.game_executable_var.get().strip()
-        if game_path:
+        game_folder = self.game_folder_var.get().strip()
+        if game_folder and game_folder != self.config_data["game_folder"]:
             try:
-                valid_game_path = is_game_executable(Path(game_path).expanduser())
+                valid_folder = Path(game_folder).expanduser().is_dir()
             except (OSError, RuntimeError):
-                valid_game_path = False
-            if not valid_game_path:
+                valid_folder = False
+            if not valid_folder:
                 messagebox.showerror(
-                    "Invalid FTL Game Path",
-                    "Select the FTL executable or clear the path to use automatic detection.",
+                    "Invalid FTL Installation Folder",
+                    "Select an existing folder or clear the path to use automatic detection.",
                     parent=self,
                 )
                 return False
@@ -558,11 +480,11 @@ class SettingsDialog(tk.Toplevel):
             "archive_root"
         ] = self.archive_root_var.get().strip()
 
-        self.config_data[
-            "ftl_dat_path"
-        ] = self.ftl_dat_var.get().strip()
-
-        self.config_data["game_executable_path"] = self.game_executable_var.get().strip()
+        game_folder = self.game_folder_var.get().strip()
+        if game_folder != self.config_data["game_folder"]:
+            self.config_data.pop("ftl_dat_path", None)
+            self.config_data.pop("game_executable_path", None)
+        self.config_data["game_folder"] = game_folder
 
         save_config(
             self.config_data
