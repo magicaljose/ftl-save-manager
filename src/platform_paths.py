@@ -13,6 +13,26 @@ def _windows_local_data():
     return Path(os.environ.get("LOCALAPPDATA") or HOME / "AppData" / "Local")
 
 
+def _windows_documents():
+    import ctypes
+    from uuid import UUID
+
+    # FOLDERID_Documents resolves redirects such as OneDrive folder backup.
+    documents_id = UUID("FDD39AD0-238F-46AF-ADB4-6C85480369C7").bytes_le
+    path = ctypes.c_void_p()
+    dont_verify = 0x4000
+    try:
+        result = ctypes.windll.shell32.SHGetKnownFolderPath(
+            documents_id, dont_verify, None, ctypes.byref(path)
+        )
+        if result == 0 and path.value:
+            return Path(ctypes.wstring_at(path))
+    finally:
+        if path.value:
+            ctypes.windll.ole32.CoTaskMemFree(path)
+    return HOME / "Documents"
+
+
 def _xdg_home(variable, default):
     path = Path(os.environ.get(variable) or default)
     return path if path.is_absolute() else default
@@ -35,25 +55,18 @@ def user_storage():
     return config / XDG_APP_DIR, cache / XDG_APP_DIR
 
 
-def default_archive_root():
-    """Store snapshots in per-user data independently of the app location."""
-    if sys.platform == "win32":
-        data = _windows_local_data() / APP_DIR
-    elif sys.platform == "darwin":
-        data = HOME / "Library" / "Application Support" / APP_DIR
-    else:
-        data = _xdg_data_home() / XDG_APP_DIR
-    return data / "Saves"
-
-
 def default_active_save():
     if sys.platform == "win32":
-        folder = HOME / "Documents" / "My Games" / "FasterThanLight"
+        folder = _windows_documents() / "My Games" / "FasterThanLight"
     elif sys.platform == "darwin":
         folder = HOME / "Library" / "Application Support" / "FasterThanLight"
     else:
         folder = _xdg_data_home() / "FasterThanLight"
     return folder / "continue.sav"
+
+
+def default_archive_root():
+    return default_active_save().parent / "Saves"
 
 
 def additional_game_dirs():

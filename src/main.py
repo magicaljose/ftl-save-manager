@@ -4,7 +4,7 @@ import math
 import sys
 from fractions import Fraction
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 from tkinter import messagebox
 from tkinter import simpledialog
 
@@ -13,6 +13,7 @@ from pathlib import Path
 from .config import (
     APP_ICON,
     DEFAULT_CONFIG,
+    find_config_file,
     load_config,
     save_config,
     IMAGES_DIR
@@ -233,11 +234,11 @@ class CrewTooltip:
 
 class FTLSaveManagerApp:
 
-    def __init__(self, root):
+    def __init__(self, root, config=None):
 
         self.root = root
 
-        self.config = load_config()
+        self.config = load_config() if config is None else config
 
         self.save_manager = SaveManager(
             self.config
@@ -2095,14 +2096,50 @@ class FTLSaveManagerApp:
         self.root.destroy()
 
 
+def choose_first_run_config(root):
+    archive_root = DEFAULT_CONFIG["archive_root"]
+    use_default = messagebox.askyesnocancel(
+        "Choose Save Archive Location",
+        f"Use the default save archive folder?\n\n{archive_root}\n\n"
+        "Choose Yes to use this folder, No to pick another folder, "
+        "or Cancel to exit.",
+        parent=root,
+    )
+    if use_default is None:
+        return None
+    if not use_default:
+        archive_root = filedialog.askdirectory(
+            title="Choose Save Archive Location",
+            initialdir=Path.home(),
+            mustexist=True,
+            parent=root,
+        )
+        if not archive_root:
+            return None
+    return dict(DEFAULT_CONFIG, archive_root=archive_root)
+
+
 def main():
     root = tk.Tk()
     if sys.platform == "win32" and APP_ICON.is_file():
         root.iconbitmap(default=str(APP_ICON))
 
-    app = FTLSaveManagerApp(
-        root
-    )
+    if find_config_file() is None:
+        root.withdraw()
+        config = choose_first_run_config(root)
+        if config is None:
+            root.destroy()
+            return
+        try:
+            app = FTLSaveManagerApp(root, config)
+            save_config(config)
+        except OSError as error:
+            messagebox.showerror("Could Not Set Up Save Archive", str(error), parent=root)
+            root.destroy()
+            return
+        root.deiconify()
+    else:
+        app = FTLSaveManagerApp(root)
 
     # Let the window manager map the main window before opening a modal dialog.
     root.wait_visibility()

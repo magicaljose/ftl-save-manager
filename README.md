@@ -7,7 +7,7 @@ A Python/Tkinter desktop app for archiving and restoring runs from *FTL: Faster 
 ## Getting started
 
 1. Open `FTLSaveManager.app` on macOS or run `FTLSaveManager` from its bundle directory on Linux. On Windows, open `FTLSaveManager.exe`. See [Downloading and building desktop packages](#downloading-and-building-desktop-packages).
-2. In **Settings → Paths**, select your active `continue.sav` and the folder where you want to keep archived saves. If `continue.sav` is missing, resume or start a run in FTL, then use **Save & Quit** to create it.
+2. On first launch, confirm the default save archive folder or choose another. The app creates `Autosaves` inside the folder you select. In **Settings → Paths**, select your active `continue.sav`. If it's missing, resume or start a run in FTL, then use **Save & Quit** to create it.
 3. Set the path to the game's `ftl.dat` for ship art, crew portraits, and ship layouts. If the path is blank, the app checks common installation folders. If discovery fails on startup, a prompt offers to open the Paths tab. Use Settings for custom locations, including OneDrive and custom Steam libraries.
 
 ## Install and archive locations
@@ -16,9 +16,9 @@ The app can run from any folder, including OneDrive. These are suggested install
 
 | OS | Suggested app location | Default archive folder |
 | --- | --- | --- |
-| macOS | `/Applications/FTLSaveManager.app` | `~/Library/Application Support/FTL Save Manager/Saves` |
-| Windows | `%LOCALAPPDATA%\Programs\FTL Save Manager` | `%LOCALAPPDATA%\FTL Save Manager\Saves` |
-| Linux | `~/.local/opt/ftl-save-manager` | `$XDG_DATA_HOME/ftl-save-manager/Saves` (defaults to `~/.local/share/ftl-save-manager/Saves`) |
+| macOS | `/Applications/FTLSaveManager.app` | `~/Library/Application Support/FasterThanLight/Saves` |
+| Windows | `%LOCALAPPDATA%\Programs\FTL Save Manager` | `Documents\My Games\FasterThanLight\Saves` (uses your Windows Documents location) |
+| Linux | `~/.local/opt/ftl-save-manager` | `$XDG_DATA_HOME/FasterThanLight/Saves` (typically `~/.local/share/FasterThanLight/Saves`) |
 
 Use **Settings → Paths** to change the archive folder, including to a OneDrive folder. Existing settings keep their configured archive path.
 
@@ -29,19 +29,19 @@ The launchers below open both apps when you use the shortcut or script. Starting
 ### macOS
 
 1. Unzip the macOS package in Finder and drag `FTLSaveManager.app` into **Applications**, or move it to your preferred folder. Double-click it to open it.
-2. In **Shortcuts**, create a shortcut named **Play FTL** with two **Open App** actions. Select **FTLSaveManager** for the first and **FTL Advanced Edition** for the second.
+2. In **Shortcuts**, create a shortcut named **Launch FTL + FSM** with two **Open App** actions. Select **FTLSaveManager** for the first and **FTL Advanced Edition** for the second.
 3. Select the shortcut and choose **File → Add to Dock**. [Apple Shortcuts guide](https://support.apple.com/en-ie/guide/shortcuts-mac/-apd163eb9f95/mac)
 
 ### Windows
 
-1. Extract or copy the entire Windows bundle to your install folder. Open `FTLSaveManager.exe` from there. If you built the legacy standalone version, keep its `images` folder beside the executable.
-2. For GOG Galaxy, copy [`app/LaunchFTL.bat`](app/LaunchFTL.bat) beside `FTLSaveManager.exe`. Edit the Galaxy executable path and the game install path in the batch file to match your machine.
-3. Run `LaunchFTL.bat` to start both apps. You can put a shortcut to the batch file on your desktop. If you use another storefront, replace the final `start` line with your usual FTL launch command.
+1. Extract or copy the entire Windows bundle to your install folder. Open `FTLSaveManager.exe` from there.
+2. For GOG Galaxy, use `LaunchFTLwithFSM.bat` beside `FTLSaveManager.exe`. If your bundle does not include it, copy [`app/LaunchFTLwithFSM.bat`](app/LaunchFTLwithFSM.bat) there. Edit the Galaxy executable path and the game install path in the batch file to match your machine.
+3. Run `LaunchFTLwithFSM.bat` to start both apps. You can put a shortcut to the batch file on your desktop. If you use another storefront, replace the final `start` line with your usual FTL launch command.
 
 ### Linux
 
 1. Extract or copy the entire Linux bundle to your install folder and run its `FTLSaveManager` executable.
-2. To start both apps, save the following as `play-ftl.sh`. Adjust the manager path if you installed it elsewhere. Replace the last line with your usual FTL launch command. The example uses a GOG install with a `start.sh` script.
+2. To start both apps, save the following as `launch-ftl-with-fsm.sh`. Adjust the manager path if you installed it elsewhere. Replace the last line with your usual FTL launch command. The example uses a GOG install with a `start.sh` script.
 
 ```sh
 #!/bin/sh
@@ -49,7 +49,7 @@ The launchers below open both apps when you use the shortcut or script. Starting
 exec "$HOME/GOG Games/FTL Faster Than Light/start.sh"
 ```
 
-3. Run `chmod +x play-ftl.sh`, then run `./play-ftl.sh`. You can also point a desktop launcher at the script.
+3. Run `chmod +x launch-ftl-with-fsm.sh`, then run `./launch-ftl-with-fsm.sh`. You can also point a desktop launcher named **Launch FTL + FSM** at the script.
 
 ## Managing saves
 
@@ -108,15 +108,13 @@ Check [GitHub Releases](https://github.com/magicaljose/ftl-save-manager/releases
 
 ### Windows
 
-Install Python, then run in Command Prompt or PowerShell:
+If a Windows ZIP is available on [GitHub Releases](https://github.com/magicaljose/ftl-save-manager/releases), extract the whole ZIP and double-click `FTLSaveManager.exe` inside the extracted folder.
 
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
-.\.venv\Scripts\python.exe build_app.py
-```
+To build from source:
 
-Open `dist\FTLSaveManager\FTLSaveManager.exe` and keep the entire `dist\FTLSaveManager` folder together. The legacy `build.bat` builds the standalone executable in `app\`.
+1. Install Python 3 for Windows with Tcl/Tk and pip.
+2. Double-click `build.bat` in the source folder, or run `build.bat` in Command Prompt to see the build output. The script creates its own Python environment and installs the build dependencies.
+3. Open `dist\FTLSaveManager\FTLSaveManager.exe`. Keep the entire `FTLSaveManager` folder together when moving or sharing it.
 
 ### macOS
 

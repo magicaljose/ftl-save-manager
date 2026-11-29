@@ -65,16 +65,20 @@ def _merge_defaults(user_config):
     return merged
 
 
-def load_config():
+def find_config_file():
+    if CONFIG_FILE.is_file():
+        return CONFIG_FILE
+    legacy_config = LEGACY_DIR / "config.json"
+    if sys.platform == "win32" and legacy_config.is_file():
+        return legacy_config
+    return None
 
-    source = CONFIG_FILE
-    if not source.exists():
-        legacy_config = LEGACY_DIR / "config.json"
-        if sys.platform == "win32" and legacy_config.is_file():
-            source = legacy_config
-        else:
-            save_config(DEFAULT_CONFIG)
-            return DEFAULT_CONFIG.copy()
+
+def load_config():
+    source = find_config_file()
+    if source is None:
+        save_config(DEFAULT_CONFIG)
+        return DEFAULT_CONFIG.copy()
 
     try:
 
