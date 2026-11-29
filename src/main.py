@@ -2144,10 +2144,27 @@ def main():
 
     if find_config_file() is None:
         root.withdraw()
+        setup_label = None
+        if sys.platform == "darwin":
+            # Aqua's native dialogs need a visible owner on the current desktop.
+            root.title(APP_NAME)
+            setup_label = ttk.Label(root, text="Choose a save archive folder.", padding=24)
+            setup_label.pack(fill="both", expand=True)
+            root.update_idletasks()
+            width, height = root.winfo_reqwidth(), root.winfo_reqheight()
+            x = (root.winfo_screenwidth() - width) // 2
+            y = (root.winfo_screenheight() - height) // 2
+            root.geometry(f"{width}x{height}+{x}+{y}")
+            root.deiconify()
+            if not root.winfo_viewable():
+                root.wait_visibility()
+
         config = choose_first_run_config(root)
         if config is None:
             root.destroy()
             return
+        if setup_label is not None:
+            setup_label.destroy()
         try:
             app = FTLSaveManagerApp(root, config)
             save_config(config)
@@ -2160,6 +2177,7 @@ def main():
         app = FTLSaveManagerApp(root)
 
     # Let the window manager map the main window before opening a modal dialog.
-    root.wait_visibility()
+    if not root.winfo_viewable():
+        root.wait_visibility()
     root.after_idle(app.prompt_for_ftl_data)
     root.mainloop()
