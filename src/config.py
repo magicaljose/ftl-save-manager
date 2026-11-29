@@ -31,6 +31,7 @@ DEFAULT_CONFIG = {
     # FTL's ftl.dat (crew pictures are read from it).  Empty = look in the
     # usual Steam/GOG install folders.
     "ftl_dat_path": "",
+    "game_executable_path": "",
 
     "default_folder": ".",
 

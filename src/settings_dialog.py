@@ -1,7 +1,10 @@
+import sys
 import tkinter as tk
+from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 from .config import DEFAULT_CONFIG, save_config
+from .game_launcher import is_game_executable
 
 
 class SettingsDialog(tk.Toplevel):
@@ -464,6 +467,22 @@ class SettingsDialog(tk.Toplevel):
             pady=(3, 0)
         )
 
+        self.game_executable_var = tk.StringVar(
+            value=self.config_data.get("game_executable_path", "")
+        )
+        ttk.Label(frame, text="FTL Game Executable").grid(
+            row=7, column=0, sticky="w", padx=10, pady=(20, 5)
+        )
+        ttk.Entry(frame, textvariable=self.game_executable_var, width=1).grid(
+            row=8, column=0, sticky="ew", padx=(10, 5)
+        )
+        ttk.Button(frame, text="Browse", command=self.browse_game_executable).grid(
+            row=8, column=1, padx=5
+        )
+        ttk.Label(
+            frame, text="Leave empty to look next to ftl.dat.", foreground="gray"
+        ).grid(row=9, column=0, sticky="w", padx=10, pady=(3, 0))
+
     # ============================================================
     # Browse Helpers
     # ============================================================
@@ -512,6 +531,16 @@ class SettingsDialog(tk.Toplevel):
                 path
             )
 
+    def browse_game_executable(self):
+        filetypes = [("Windows executable", "*.exe")] if sys.platform == "win32" else [
+            ("All files", "*")
+        ]
+        path = filedialog.askopenfilename(
+            title="Select the FTL Game Executable", filetypes=filetypes, parent=self
+        )
+        if path:
+            self.game_executable_var.set(path)
+
     # ============================================================
     # Validation
     # ============================================================
@@ -538,6 +567,19 @@ class SettingsDialog(tk.Toplevel):
 
             return False
 
+        game_path = self.game_executable_var.get().strip()
+        if game_path:
+            try:
+                valid_game_path = is_game_executable(Path(game_path).expanduser())
+            except (OSError, RuntimeError):
+                valid_game_path = False
+            if not valid_game_path:
+                messagebox.showerror(
+                    "Invalid FTL Game Path",
+                    "Select the FTL executable or clear the path to use automatic detection.",
+                    parent=self,
+                )
+                return False
         return True
 
     # ============================================================
@@ -592,6 +634,8 @@ class SettingsDialog(tk.Toplevel):
         self.config_data[
             "ftl_dat_path"
         ] = self.ftl_dat_var.get().strip()
+
+        self.config_data["game_executable_path"] = self.game_executable_var.get().strip()
 
         save_config(
             self.config_data

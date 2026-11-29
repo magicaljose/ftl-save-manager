@@ -2,7 +2,6 @@
 
 import os
 import plistlib
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -39,8 +38,6 @@ def main():
         # Pillow loads this helper dynamically when it first draws into Tk.
         args += ["--hidden-import", "PIL._tkinter_finder"]
     run([*args, str(root / "src" / "__main__.py")])
-    if sys.platform == "win32":
-        shutil.copy2(root / "app" / "LaunchFTLwithFSM.bat", root / "dist" / "FTLSaveManager")
     if sys.platform == "darwin":
         bundle = root / "dist" / "FTLSaveManager.app"
         info_plist = bundle / "Contents" / "Info.plist"

@@ -22,6 +22,7 @@ from .config import (
 from .save_manager import SaveManager
 
 from .ftl_archive import FtlArchive, find_archive
+from .game_launcher import find_game_executable, launch_game
 from .layout_window import LayoutWindow
 from .save_systems import SaveReadError, read_installed_systems
 from .ship_layout import (
@@ -437,19 +438,36 @@ class FTLSaveManagerApp:
             pady=(0, 5)
         )
 
-        btn = ttk.Button(
-            frame,
-            text="Settings",
-            command=self.open_settings
+        actions = ttk.Frame(frame)
+        actions.pack(anchor="e", padx=10, pady=5)
+        ttk.Button(actions, text="Launch FTL", command=self.launch_ftl).pack(
+            side="left", padx=(0, 5)
         )
-
-        btn.pack(
-            anchor="e",
-            padx=10,
-            pady=5
-        )
+        ttk.Button(actions, text="Settings", command=self.open_settings).pack(side="left")
 
         self.refresh_active_status()
+
+    def launch_ftl(self):
+        configured = self.config.get("game_executable_path", "").strip()
+        try:
+            path = (
+                Path(configured).expanduser()
+                if configured
+                else find_game_executable(find_archive(self.config.get("ftl_dat_path", "")))
+            )
+            if path is not None:
+                launch_game(path)
+                return
+            detail = "FTL Save Manager couldn't find the game executable near ftl.dat."
+        except (OSError, RuntimeError) as error:
+            detail = str(error)
+
+        if messagebox.askyesno(
+            "Could Not Launch FTL",
+            f"{detail}\n\nOpen Settings → Paths to choose the FTL executable?",
+            parent=self.root,
+        ):
+            self.open_settings(show_paths=True)
 
     # ============================================================
     # Manual Save Section

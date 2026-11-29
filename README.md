@@ -9,6 +9,7 @@ A Python/Tkinter desktop app for archiving and restoring runs from *FTL: Faster 
 1. Open `FTLSaveManager.app` on macOS or run `FTLSaveManager` from its bundle directory on Linux. On Windows, open `FTLSaveManager.exe`. See [Downloading and building desktop packages](#downloading-and-building-desktop-packages).
 2. On first launch, confirm the default save archive folder or choose another. The app creates `Autosaves` inside the folder you select. In **Settings → Paths**, select your active `continue.sav`. If it's missing, resume or start a run in FTL, then use **Save & Quit** to create it.
 3. Set the path to the game's `ftl.dat` for ship art, crew portraits, and ship layouts. If the path is blank, the app checks common installation folders. If discovery fails on startup, a prompt offers to open the Paths tab. Use Settings for custom locations, including OneDrive and custom Steam libraries.
+4. Click **Launch FTL** next to **Settings** to start the game. See [Launching FTL](#launching-ftl) if you need to set the game path manually.
 
 ## Install and archive locations
 
@@ -22,34 +23,14 @@ The app can run from any folder, including OneDrive. These are suggested install
 
 Use **Settings → Paths** to change the archive folder, including to a OneDrive folder. Existing settings keep their configured archive path.
 
-## Installing and launching with FTL
+## Launching FTL
 
-The launchers below open both apps when you use the shortcut or script. Starting FTL from its usual game icon or the storefront's Play button does not run these launchers.
+**Launch FTL** looks for the game executable near the selected or auto-detected `ftl.dat`. If the game cannot be found, the app offers to open **Settings → Paths**.
 
-### macOS
+1. Under **FTL Game Executable**, select `FTLGame.exe` on Windows, the FTL `.app` on macOS, or your game's Linux executable or launch script (such as `start.sh`).
+2. Click **Save**, then click **Launch FTL**.
 
-1. Unzip the macOS package in Finder and drag `FTLSaveManager.app` into **Applications**, or move it to your preferred folder. Double-click it to open it.
-2. In **Shortcuts**, create a shortcut named **Launch FTL + FSM** with two **Open App** actions. Select **FTLSaveManager** for the first and **FTL Advanced Edition** for the second.
-3. Select the shortcut and choose **File → Add to Dock**. [Apple Shortcuts guide](https://support.apple.com/en-ie/guide/shortcuts-mac/-apd163eb9f95/mac)
-
-### Windows
-
-1. Extract or copy the entire Windows bundle to your install folder. Open `FTLSaveManager.exe` from there.
-2. For GOG Galaxy, use `LaunchFTLwithFSM.bat` beside `FTLSaveManager.exe`. If your bundle does not include it, copy [`app/LaunchFTLwithFSM.bat`](app/LaunchFTLwithFSM.bat) there. Edit the Galaxy executable path and the game install path in the batch file to match your machine.
-3. Run `LaunchFTLwithFSM.bat` to start both apps. You can put a shortcut to the batch file on your desktop. If you use another storefront, replace the final `start` line with your usual FTL launch command.
-
-### Linux
-
-1. Extract or copy the entire Linux bundle to your install folder and run its `FTLSaveManager` executable.
-2. To start both apps, save the following as `launch-ftl-with-fsm.sh`. Adjust the manager path if you installed it elsewhere. Replace the last line with your usual FTL launch command. The example uses a GOG install with a `start.sh` script.
-
-```sh
-#!/bin/sh
-"$HOME/.local/opt/ftl-save-manager/FTLSaveManager" &
-exec "$HOME/GOG Games/FTL Faster Than Light/start.sh"
-```
-
-3. Run `chmod +x launch-ftl-with-fsm.sh`, then run `./launch-ftl-with-fsm.sh`. You can also point a desktop launcher named **Launch FTL + FSM** at the script.
+Clear **FTL Game Executable** and save to return to automatic detection.
 
 ## Managing saves
 
@@ -57,7 +38,9 @@ exec "$HOME/GOG Games/FTL Faster Than Light/start.sh"
 - **Autosaves** run while the manager is open. The manager checks the active file for changes, waits for the configured minimum interval between autosaves, and keeps recent snapshots in `Autosaves`.
 - **Search and filters** help find archived runs by filename, folder, or parsed save details. Select a run to see its details and open **Ship Layout** when layout data is available.
 - **Crew stats** appear when you hover over a crew member in the save details. The tooltip shows saved health, skill XP, and run counters such as repairs and combat kills.
-- **Load** replaces the active `continue.sav` with the selected archive copy. Close FTL before restoring a run, then reopen it and choose **Continue**. With **Create Backup Before Loading Save** enabled, the manager first copies the current active save to a `PreLoad_*.sav` file in `Autosaves`.
+- **Load** replaces the active `continue.sav` with the selected archive copy. Return to FTL’s main menu before restoring a run. With **Create Backup Before Loading Save** enabled, the manager first copies the current active save to a `PreLoad_*.sav` file in `Autosaves`.
+
+**Reloading in FTL:** You can leave the game open between save updates and restores. Choose **CONTINUE** from FTL’s main menu to load the updated save immediately.
 
 The app creates `Autosaves` when you first open a save archive. Manual saves go directly in **Save Archive Root** by default. Choose `.` in a folder selector to use the archive root. You can select an existing folder or type a new folder name when saving. **Move** also lets you create a folder explicitly.
 
