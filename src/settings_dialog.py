@@ -3,6 +3,7 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 from .config import DEFAULT_CONFIG, save_config
+from .ui_theme import HangarButton
 
 
 class SettingsDialog(tk.Toplevel):
@@ -73,7 +74,7 @@ class SettingsDialog(tk.Toplevel):
             pady=(0, 10)
         )
 
-        ttk.Button(
+        HangarButton(
             button_frame,
             text="Save",
             command=self.save_settings
@@ -82,7 +83,7 @@ class SettingsDialog(tk.Toplevel):
             padx=5
         )
 
-        ttk.Button(
+        HangarButton(
             button_frame,
             text="Cancel",
             command=self.destroy
@@ -306,7 +307,7 @@ class SettingsDialog(tk.Toplevel):
             sticky="ew"
         )
 
-        ttk.Button(
+        HangarButton(
             frame,
             text="Browse",
             command=self.browse_active_save
@@ -338,7 +339,7 @@ class SettingsDialog(tk.Toplevel):
             sticky="ew"
         )
 
-        ttk.Button(
+        HangarButton(
             frame,
             text="Browse",
             command=self.browse_archive_root
@@ -354,7 +355,7 @@ class SettingsDialog(tk.Toplevel):
         ttk.Entry(frame, textvariable=self.game_folder_var, width=1).grid(
             row=5, column=0, sticky="ew", padx=(10, 5)
         )
-        ttk.Button(frame, text="Browse", command=self.browse_game_folder).grid(
+        HangarButton(frame, text="Browse", command=self.browse_game_folder).grid(
             row=5, column=1, padx=5
         )
         ttk.Label(

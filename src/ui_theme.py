@@ -1,0 +1,150 @@
+"""Hangar-inspired Tk styling shared by the save manager windows."""
+
+from tkinter import PhotoImage, font, ttk
+
+
+SHELL = "#252b2b"
+MINT = "#e3f6e7"
+HANGAR_RIM = "#ebf5e5"
+HANGAR_INK = "#172e2d"
+
+
+class HangarButton(ttk.Button):
+    """A standard ttk button with the game's bitmap lettering when available."""
+
+    def __init__(self, master, **options):
+        super().__init__(master, **options)
+        self.refresh_lettering(getattr(self._root(), "hangar_art", None))
+
+    def refresh_lettering(self, art):
+        text = self.cget("text").upper()
+        normal = art.heading(text, color=HANGAR_INK, max_width=144) if art else None
+        if normal is None:
+            self.configure(image="", compound="none")
+            self.lettering = ()
+            return
+        disabled = art.heading(text, color="#a5b9b3", max_width=144)
+        self.lettering = (normal, disabled)
+        self.configure(image=(normal, "disabled", disabled), compound="image")
+
+
+def apply_theme(root):
+    shell = SHELL
+    panel = "#1b2222"
+    field = "#111818"
+    mint = MINT
+    edge = "#80a49c"
+    ink = "#172e2d"
+    yellow = "#ffe65e"  # Fill color of the hangar’s highlighted buttons.
+    muted = "#a5b9b3"
+
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    root.configure(background=shell)
+    root.option_add("*Font", "TkFixedFont")
+    root.option_add("*Toplevel.background", shell)
+    root.option_add("*Listbox.background", field)
+    root.option_add("*Listbox.foreground", mint)
+    root.option_add("*Listbox.selectBackground", yellow)
+    root.option_add("*Listbox.selectForeground", ink)
+    fixed = font.nametofont("TkFixedFont", root)
+    chrome = (fixed.actual("family"), 10, "bold")
+
+    style.configure(".", background=shell, foreground=mint, bordercolor=edge,
+                    lightcolor=panel, darkcolor=panel, troughcolor=field,
+                    selectbackground=yellow, selectforeground=ink,
+                    focuscolor=edge, font="TkFixedFont")
+    style.configure("TLabelframe", borderwidth=3, relief="solid")
+    style.configure("TLabelframe.Label", font=chrome, background=shell,
+                    foreground=mint, padding=(8, 2))
+    style.configure("TEntry", fieldbackground=field, insertcolor=mint, padding=4, font="TkFixedFont")
+    style.configure("TCombobox", fieldbackground=field, arrowcolor=mint, padding=3, font="TkFixedFont")
+    style.map("TCombobox", fieldbackground=[("readonly", field)])
+    style.configure("Treeview", background=panel, fieldbackground=panel,
+                    rowheight=max(23, fixed.metrics("linespace") + 5), borderwidth=2,
+                    font="TkFixedFont")
+    style.map("Treeview", background=[("selected", yellow)],
+              foreground=[("selected", ink)])
+    style.configure("Treeview.Heading", background=mint, foreground=ink,
+                    font=chrome, padding=(4, 5))
+    style.map("Treeview.Heading", background=[("active", yellow)])
+    style.configure("TNotebook.Tab", font=chrome, padding=(10, 5))
+    style.map("TNotebook.Tab", background=[("selected", mint)],
+              foreground=[("selected", ink)])
+    style.configure("Status.TLabel", background=field, foreground=muted,
+                    padding=(10, 4))
+
+    # Nine-slice faces preserve the angled corners and bevel when stretched.
+    def beveled_face(*layers, background=None):
+        size = 23
+        image = PhotoImage(master=root, width=size, height=size)
+        if background:
+            image.put(background, to=(0, 0, size, size))
+        for depth, corner, side, top, bottom in layers:
+            for y in range(depth, size - depth):
+                distance = min(y - depth, size - 1 - depth - y)
+                inset = depth + max(0, corner - distance)
+                color = side
+                if y < depth + 2:
+                    color = top
+                elif y >= size - depth - 2:
+                    color = bottom
+                image.put(color, to=(inset, y, size - inset, y + 1))
+        return image
+
+    panel_face = beveled_face(
+        (0, 7, "#718c85", "#899f98", "#526c68"),
+        (1, 6, mint, "#f3fff0", "#b9d7c9"),
+        (4, 4, "#49625b", "#344742", "#608079"),
+        (5, 3, shell, shell, shell),
+    )
+    style.element_create("HangarFrame.border", "image", panel_face,
+                         border=8, padding=3, sticky="nsew")
+    style.layout("TLabelframe", [("HangarFrame.border", {"sticky": "nsew"})])
+
+    def button_face(fill, light, shade, rim=mint):
+        return beveled_face(
+            (0, 7, rim, rim, "#7c9c92"),
+            (2, 5, "#263e3d", "#263e3d", "#1b2b2b"),
+            (4, 4, fill, light, shade),
+            (5, 3, fill, fill, fill),
+        )
+
+    normal = button_face(mint, "#f9fff0", "#a4c6b8")
+    highlighted = button_face(yellow, "#fff4a1", "#c5a646")
+    pressed = button_face(yellow, "#c5a646", "#fff4a1")
+    disabled = button_face("#354240", "#596e68", "#283a35", "#8ba297")
+    # Tk references image names, so keep the Python objects alive with the window.
+    group_face = beveled_face(
+        (0, 9, "#527b79", "#608c89", "#426b69"),
+        (1, 8, "#a2d0c7", "#b6e3d8", "#88b8ae"),
+        (3, 6, HANGAR_RIM, HANGAR_RIM, HANGAR_RIM),
+    )
+    well_face = beveled_face(
+        (0, 8, "#9fccc1", "#abd7cb", "#90bcb2"),
+        (1, 7, "#507a76", "#618b85", "#416864"),
+        (3, 5, "#294340", "#375450", "#253d3b"),
+        (4, 4, panel, panel, panel),
+        background=HANGAR_RIM,
+    )
+    root.hangar_faces = (panel_face, normal, highlighted, pressed, disabled, group_face, well_face)
+    for name, face in (("HangarGroup", group_face), ("HangarWell", well_face)):
+        element = name + ".border"
+        style.element_create(element, "image", face, border=10, sticky="nsew")
+        style.layout(name + ".TFrame", [(element, {"sticky": "nsew"})])
+    for name, default in (("TButton", normal), ("Primary.TButton", highlighted)):
+        face = f"{name}.face"
+        style.element_create(face, "image", default, ("disabled", disabled),
+                             ("pressed", pressed), ("selected", highlighted),
+                             ("active", highlighted),
+                             border=8, sticky="nsew")
+        style.layout(name, [(face, {"sticky": "nsew", "children": [
+            ("Button.focus", {"sticky": "nsew", "children": [
+                ("Button.padding", {"sticky": "nsew", "children": [
+                    ("Button.label", {"sticky": "nsew"}),
+                ]}),
+            ]}),
+        ]})])
+        style.configure(name, font=chrome, foreground=ink, padding=(12, 5),
+                        focuscolor=ink, focusthickness=1)
+        style.map(name, foreground=[("disabled", muted)])

@@ -76,7 +76,7 @@ class ShipArt:
                 if picture is None:
                     self.missing.append(name)
                 else:
-                    pictures.append((picture, pos))
+                    pictures.append((suffix, picture, pos))
 
         rooms = layout.rooms.values()
 
@@ -86,7 +86,7 @@ class ShipArt:
         ]
 
         extents += [
-            (x, y, x + p.width, y + p.height) for p, (x, y) in pictures
+            (x, y, x + p.width, y + p.height) for _, p, (x, y) in pictures
         ]
 
         # Half a tile spare so airlock doors on the outer edge are not cut off
@@ -102,8 +102,11 @@ class ShipArt:
         self.image = Image.new("RGBA", (right - left, bottom - top),
                                (0, 0, 0, 0))
 
-        for picture, (x, y) in pictures:
+        self.hull = None
+        for suffix, picture, (x, y) in pictures:
             self.paste(picture, x, y)
+            if suffix == "base":
+                self.hull = self.image.copy()
 
         by_room = {}
 
@@ -263,9 +266,10 @@ class ShipArt:
             else:
                 self.paste(flat, x, y - half)
 
-    def fit(self, width, height, margin=8):
+    def fit(self, width, height, margin=8, *, show_rooms=True):
         """(picture, boxes) scaled to sit centred in width x height.  The
-        picture is exactly that size; boxes are in its pixels."""
+        picture is exactly that size; boxes are in its pixels. With rooms
+        hidden, the hull uses the same bounds and there are no room boxes."""
 
         scale = max(0.05, min(
             (width - 2 * margin) / self.image.width,
@@ -275,7 +279,7 @@ class ShipArt:
         size = (max(1, round(self.image.width * scale)),
                 max(1, round(self.image.height * scale)))
 
-        source = self.image
+        source = self.image if show_rooms or self.hull is None else self.hull
 
         if scale > 1:
             # Enlarge by a whole factor first so pixel art stays crisp
@@ -300,6 +304,7 @@ class ShipArt:
             rid: (left + b[0] * scale, top + b[1] * scale,
                   left + b[2] * scale, top + b[3] * scale)
             for rid, b in self.boxes.items()
+            if show_rooms
         }
 
         return canvas, boxes

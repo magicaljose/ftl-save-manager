@@ -33,6 +33,15 @@ class SystemRecord:
     level: int          # 0 = not installed
     power: int = 0
     damage: int = 0     # damaged bars
+    battery_power: int = 0
+
+
+@dataclass(frozen=True)
+class ShipLoadout:
+    reactor: int
+    systems: tuple
+    # Unknown equipment is distinct from an empty installed loadout.
+    equipment: dict | None
 
 
 class Reader:
@@ -106,6 +115,11 @@ def parse_systems(data, blueprint_systems=()):
     blueprint_systems is the ship's BlueprintSystem list; it is only needed
     to know which systems have more than one room."""
 
+    blueprint_id, records, _, _, _ = _read_system_block(data, blueprint_systems)
+    return blueprint_id, records
+
+
+def _read_system_block(data, blueprint_systems):
     r = Reader(data)
 
     fmt = r.int()
@@ -144,7 +158,7 @@ def parse_systems(data, blueprint_systems=()):
     for _ in range(r.count(64)):
         skip_crew_member(r, fmt)
 
-    r.count(200)                    # reserve power capacity
+    reactor = r.count(200)          # reserve power capacity
 
     rooms = {}
 
@@ -166,39 +180,97 @@ def parse_systems(data, blueprint_systems=()):
 
             fields = r.ints(12)
 
-            records.append(SystemRecord(kind, level, fields[0], fields[1]))
+            records.append(SystemRecord(kind, level, fields[0], fields[1], fields[6]))
 
     # Every ship has piloting; if not, we are reading the wrong bytes
     if not any(s.type == "pilot" and s.level for s in records):
         raise SaveReadError("no piloting system found; format mismatch")
 
-    return blueprint_id, records
+    return blueprint_id, records, reactor, r, fmt
+
+
+def _read_equipment(r, fmt, layout, installed):
+    # Extended system data precedes the room and door states. The byte
+    # layout follows Vhati's SavedGameParser.readShip implementation.
+    for kind in ("clonebay", "battery"):
+        if kind in installed:
+            r.take(12)
+    r.take(12 * 4)  # Shields state is always present.
+    if "cloaking" in installed:
+        r.take(16)
+
+    for room in sorted(layout.rooms.values(), key=lambda room: room.id):
+        r.count(100)  # oxygen
+        r.take((3 * room.w * room.h + 1) * 4)  # tiles and station square
+        r.count(4)  # station direction
+
+    r.take(r.count(4096) * 12)  # breaches
+    for _ in layout.doors:
+        r.take(12)  # health fields
+        r.bool()    # open
+        r.bool()    # traversing
+        r.take(8)   # lockdown fields
+    r.int()  # cloak animation
+    if fmt >= 8:
+        r.take(r.count(4096) * 48)  # lockdown crystals
+
+    def item_id():
+        value = r.string()
+        if not value or not value.isprintable():
+            raise SaveReadError("invalid equipment identifier")
+        return value
+
+    equipment = {"weapons": [], "drones": [], "augmentations": []}
+    for _ in range(r.count(32)):
+        equipment["weapons"].append(item_id())
+        r.bool()  # armed
+    for _ in range(r.count(32)):
+        equipment["drones"].append(item_id())
+        r.bool()  # armed
+        r.bool()  # player controlled
+        r.take(20)  # position and health
+    for _ in range(r.count(32)):
+        equipment["augmentations"].append(item_id())
+    return equipment
+
+
+def read_ship_loadout(path, blueprint_id, blueprint_systems, layout):
+    found, records, reactor, reader, fmt = _read_system_block(
+        _read_save(path), blueprint_systems
+    )
+    _check_blueprint(found, blueprint_id)
+    systems = tuple(record for record in records if record.level)
+    try:
+        equipment = _read_equipment(reader, fmt, layout, {s.type for s in systems})
+    except SaveReadError:
+        equipment = None
+    return ShipLoadout(reactor, systems, equipment)
 
 
 def read_installed_systems(path, blueprint_id, blueprint_systems):
     """{system type: SystemRecord} for the installed systems in the save at
     path.  Raises SaveReadError if it cannot be read reliably."""
 
-    try:
-        with open(path, "rb") as f:
-            data = f.read()
-    except OSError as ex:
-        raise SaveReadError(str(ex))
-
-    found, records = parse_systems(data, blueprint_systems)
-
-    if found != blueprint_id:
-        raise SaveReadError(
-            f"save is for {found!r}, expected {blueprint_id!r}"
-        )
-
+    found, records = parse_systems(_read_save(path), blueprint_systems)
+    _check_blueprint(found, blueprint_id)
     installed = {}
-
     for record in records:
         if record.level:
             installed.setdefault(record.type, record)
-
     return installed
+
+
+def _read_save(path):
+    try:
+        with open(path, "rb") as file:
+            return file.read()
+    except OSError as ex:
+        raise SaveReadError(str(ex)) from ex
+
+
+def _check_blueprint(found, expected):
+    if found != expected:
+        raise SaveReadError(f"save is for {found!r}, expected {expected!r}")
 
 
 def main():
