@@ -1,5 +1,5 @@
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import shutil
 import time
@@ -16,6 +16,37 @@ INVALID_FILENAME_CHARS = '<>:"/\\|?*'
 # Backups taken before a load.  They live in the Autosaves folder but are
 # pruned separately from real autosaves (see prune_group).
 PRELOAD_PREFIX = "PreLoad_"
+
+
+PROFILE_BACKUP_FOLDER = "Profile Backups"
+
+
+def backup_profile(active_save_path, archive_root, *, only_if_changed=False):
+    """Copy the FTL profile into the archive without modifying the source."""
+    source = Path(active_save_path).expanduser().with_name("ae_prof.sav")
+    content = source.read_bytes()
+    if not content:
+        raise ValueError(f"FTL profile is empty: {source}")
+
+    folder = Path(archive_root).expanduser() / PROFILE_BACKUP_FOLDER
+    if only_if_changed:
+        latest = max(folder.glob("ae_prof_*.sav"), default=None)
+        if latest is not None and latest.read_bytes() == content:
+            return None
+
+    folder.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S.%fZ")
+    with NamedTemporaryFile(dir=folder, suffix=".partial", delete=False) as staged:
+        temporary = Path(staged.name)
+        destination = folder / f"ae_prof_{timestamp}_{temporary.stem}.sav"
+        try:
+            staged.write(content)
+            staged.close()
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    return destination
 
 
 class SaveManager:
@@ -527,7 +558,7 @@ class SaveManager:
 
         for item in self.archive_root.iterdir():
 
-            if not item.is_dir():
+            if not item.is_dir() or item.name == PROFILE_BACKUP_FOLDER:
                 continue
 
             #

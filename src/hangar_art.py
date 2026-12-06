@@ -122,13 +122,13 @@ class HangarArt:
                 glyphs[code] = (atlas.crop((x, y, x + w, y + h)), baseline, before, after)
         return glyphs
 
-    def heading(self, text, *, hollow=True, scale=None, max_width=None, color=None):
+    def heading(self, text, *, hollow=True, scale=None, max_width=None, color=None, min_height=0):
         font = self.fonts.get("HL2" if hollow else "c&cnew")
         if not text or not font or any(ord(char) not in font for char in text):
             return None
         scale = scale if scale is not None else (2 if hollow else 3)
         color = color or (MINT if hollow else "#ffffff")
-        key = (text, hollow, scale, max_width, color)
+        key = (text, hollow, scale, max_width, color, min_height)
         if key not in self.images:
             glyphs = [font[ord(char)] for char in text]
             visible = [(glyph, baseline) for glyph, baseline, _, _ in glyphs
@@ -148,6 +148,10 @@ class HangarArt:
                 scale = min(scale, max_width / mask.width)
             mask = mask.resize((max(1, round(mask.width * scale)), max(1, round(mask.height * scale))),
                                Image.Resampling.NEAREST)
+            if mask.height < min_height:
+                padded = Image.new("L", (mask.width, min_height))
+                padded.paste(mask, (0, (min_height - mask.height) // 2))
+                mask = padded
             picture = Image.new("RGBA", mask.size, color)
             picture.putalpha(mask)
             self.images[key] = ImageTk.PhotoImage(picture, master=self.master)

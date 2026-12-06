@@ -56,6 +56,16 @@ Save Archive Root/
 
 Existing folders and saves remain available. If a saved default folder is missing from the archive, the app uses the archive root. Change **Save Archive Root** in **Settings → Paths** to use another location. Existing saves stay at the previous location until you move them. Regular autosaves and pre-load backups have separate retention limits in Settings.
 
+### Backing up the FTL profile
+
+In **Settings → Autosaves**, select **Back Up Now** to copy `ae_prof.sav` to
+`Profile Backups` in your save archive. Enable **Back up automatically when the
+profile changes** to check for new profile contents when the manager starts and
+at the configured check interval while it is open. Profile backups have no
+automatic retention limit and work independently of run autosaves.
+
+The manager looks for `ae_prof.sav` next to the configured `continue.sav` path.
+
 ## Running from source
 
 Use Python with Tkinter available. Pillow enables higher-quality thumbnails and the full ship art view.

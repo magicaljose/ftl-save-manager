@@ -34,6 +34,7 @@ DEFAULT_CONFIG = {
     "default_folder": ".",
 
     "autosaves_enabled": True,
+    "profile_autobackup_enabled": False,
     "max_autosaves": 20,
     "max_preload_backups": 20,
     "check_interval_seconds": 60,
@@ -57,6 +58,7 @@ def _merge_defaults(user_config):
     merged = DEFAULT_CONFIG.copy()
 
     merged.update(user_config)
+    merged.pop("profile_path", None)
 
     # Show the inferred install folder while preserving custom file overrides
     # until the user changes the folder in Settings.

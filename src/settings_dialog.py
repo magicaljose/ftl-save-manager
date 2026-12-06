@@ -3,6 +3,7 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 from .config import DEFAULT_CONFIG, save_config
+from .save_manager import backup_profile
 from .ui_theme import HangarButton
 
 
@@ -260,6 +261,49 @@ class SettingsDialog(tk.Toplevel):
             padx=10
         )
 
+        self.profile_autobackup_var = tk.BooleanVar(
+            value=self.config_data.get("profile_autobackup_enabled", False)
+        )
+
+        profile_frame = ttk.LabelFrame(frame, text="Profile Backups", padding=10)
+        profile_frame.grid(row=7, column=0, columnspan=2, sticky="ew", padx=10, pady=(16, 0))
+        frame.columnconfigure(1, weight=1)
+
+        ttk.Checkbutton(
+            profile_frame,
+            text="Back up automatically when the profile changes",
+            variable=self.profile_autobackup_var,
+        ).grid(row=0, column=0, sticky="w")
+        ttk.Label(
+            profile_frame,
+            text="Copies ae_prof.sav to the Profile Backups folder in your save archive.",
+        ).grid(row=1, column=0, sticky="w", pady=(4, 8))
+
+        HangarButton(
+            profile_frame, text="Back Up Now", command=self.back_up_profile
+        ).grid(row=2, column=0, sticky="w")
+
+        self.profile_backup_status = tk.StringVar()
+        ttk.Label(
+            profile_frame, textvariable=self.profile_backup_status, wraplength=600
+        ).grid(row=3, column=0, sticky="w", pady=(4, 0))
+
+    def back_up_profile(self):
+        try:
+            archive_root = self.archive_root_var.get().strip()
+            if not archive_root:
+                raise ValueError("Set a save archive root in the Paths tab.")
+            backup = backup_profile(
+                self.active_save_var.get().strip(),
+                archive_root,
+            )
+        except (OSError, ValueError) as exc:
+            self.profile_backup_status.set("")
+            messagebox.showerror("Profile Backup", str(exc), parent=self)
+            return
+
+        self.profile_backup_status.set(f"Backed up to Profile Backups/{backup.name}")
+
     # ============================================================
     # Paths
     # ============================================================
@@ -424,6 +468,8 @@ class SettingsDialog(tk.Toplevel):
             )
 
             return False
+
+        self.config_data["profile_autobackup_enabled"] = self.profile_autobackup_var.get()
 
         game_folder = self.game_folder_var.get().strip()
         if game_folder and game_folder != self.config_data["game_folder"]:

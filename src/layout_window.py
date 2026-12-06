@@ -107,7 +107,7 @@ class LayoutWindow(tk.Toplevel):
             self.hull_preview = art.ship(self.hull_gfx, (680, 440))
         can_hide = self.hull_preview is not None or (self.art is not None and self.art.hull is not None)
         self.rooms_button = HangarButton(
-            header, text="Hide Rooms", command=self.toggle_rooms,
+            header, text="Hide Rooms", command=self.toggle_rooms, lettering_height=20,
             state="normal" if can_hide else "disabled"
         )
         self.rooms_button.pack(side="right", padx=(0, 6))
@@ -141,7 +141,7 @@ class LayoutWindow(tk.Toplevel):
 
         if records is not None:
 
-            note = "Dim rooms: systems not installed."
+            note = "With rooms shown, dim rooms indicate uninstalled systems."
 
         elif not certain:
 
@@ -167,15 +167,13 @@ class LayoutWindow(tk.Toplevel):
             ).strip()
 
 
-        self.room_note = note
-        self.note_label = ttk.Label(
+        ttk.Label(
             self,
             text=note,
             foreground="#a5b9b3",
             wraplength=860,
             justify="left"
-        )
-        self.note_label.pack(fill="x", padx=8, pady=(0, 6))
+        ).pack(fill="x", padx=8, pady=(0, 6))
 
         self.canvas.bind(
             "<Configure>",
@@ -193,7 +191,6 @@ class LayoutWindow(tk.Toplevel):
         self.hover_room = None
         self.rooms_button.configure(text="Hide Rooms" if self.rooms_visible else "Show Rooms")
         self.rooms_button.refresh_lettering(self.hangar_art)
-        self.note_label.configure(text=self.room_note if self.rooms_visible else "")
         self.status_var.set("Hover over a room or system." if self.rooms_visible else "Rooms hidden.")
         self.schedule_redraw()
 

@@ -17,7 +17,7 @@ from .config import (
     IMAGES_DIR
 )
 
-from .save_manager import SaveManager
+from .save_manager import SaveManager, backup_profile
 
 from .ftl_archive import FtlArchive, find_archive
 from .game_launcher import find_game_executable, launch_game
@@ -1560,6 +1560,18 @@ class FTLSaveManagerApp:
 
         except Exception:
             pass
+
+        if self.config["profile_autobackup_enabled"]:
+            try:
+                backup = backup_profile(
+                    self.config["active_save_path"],
+                    self.config["archive_root"],
+                    only_if_changed=True,
+                )
+                if backup is not None:
+                    self.status_var.set(f"Profile backup created: {backup.name}")
+            except (OSError, ValueError):
+                pass
 
         self.refresh_save_name()
 
