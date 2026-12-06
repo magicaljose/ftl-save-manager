@@ -1,0 +1,123 @@
+name: Build desktop packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Release tag or commit SHA to package
+        required: true
+        type: string
+      platforms:
+        description: Packages to build
+        type: choice
+        default: all
+        options:
+          - all
+          - macos-arm64
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: inputs.platforms == 'all'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          architecture: x64
+      - name: Build and package
+        shell: pwsh
+        run: |
+          python -c "import tkinter"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install -r requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python build_app.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = python -c "from src.version import APP_VERSION; print(APP_VERSION)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path dist/FTLSaveManager/FTLSaveManager.exe)) {
+            throw "The build did not produce FTLSaveManager.exe."
+          }
+          tar.exe -a -cf "dist/FTLSaveManager-$version-windows-x64.zip" -C dist FTLSaveManager
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/FTLSaveManager-*-windows-x64.zip
+          if-no-files-found: error
+
+  linux:
+    if: inputs.platforms == 'all'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk python3-venv binutils
+          /usr/bin/python3 -m venv .venv
+          .venv/bin/python -m pip install -r requirements-build.txt
+      - name: Build and package
+        shell: bash
+        run: |
+          .venv/bin/python build_app.py
+          version=$(.venv/bin/python -c 'from src.version import APP_VERSION; print(APP_VERSION)')
+          test -x dist/FTLSaveManager/FTLSaveManager
+          tar -czf "dist/FTLSaveManager-$version-linux-x64.tar.gz" -C dist FTLSaveManager
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: dist/FTLSaveManager-*-linux-x64.tar.gz
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(inputs.platforms == 'all' && '["arm64","x86_64"]' || '["arm64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'macos-15' || 'macos-15-intel' }}
+    env:
+      FSM_MAC_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+      - name: Install native Python and Tk
+        shell: bash
+        run: |
+          test "$(uname -m)" = "$FSM_MAC_ARCH"
+          brew install python-tk@3.13
+          "$(brew --prefix python@3.13)/bin/python3.13" -m venv "$RUNNER_TEMP/fsm-venv"
+          "$RUNNER_TEMP/fsm-venv/bin/python" -c 'import os, platform, tkinter; assert platform.machine() == os.environ["FSM_MAC_ARCH"] and tkinter.TkVersion >= 8.6'
+          "$RUNNER_TEMP/fsm-venv/bin/python" -m pip install -r requirements-build.txt
+      - name: Build, package, and verify
+        shell: bash
+        run: |
+          version=$("$RUNNER_TEMP/fsm-venv/bin/python" -c 'from src.version import APP_VERSION; print(APP_VERSION)')
+          stage=$(mktemp -d "$RUNNER_TEMP/fsm-build.XXXXXX")
+          git archive HEAD | tar -xf - -C "$stage"
+          mkdir -p dist
+          archive="$PWD/dist/FTLSaveManager-$version-macos-$FSM_MAC_ARCH.zip"
+          cd "$stage"
+          "$RUNNER_TEMP/fsm-venv/bin/python" build_app.py
+          bundle=dist/FTLSaveManager.app
+          test "$(lipo -archs "$bundle/Contents/MacOS/FTLSaveManager")" = "$FSM_MAC_ARCH"
+          ditto -c -k --norsrc --keepParent "$bundle" "$archive"
+          mkdir check
+          ditto -x -k "$archive" check
+          codesign --verify --deep --strict check/FTLSaveManager.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/FTLSaveManager-*-macos-${{ matrix.arch }}.zip
+          if-no-files-found: error
