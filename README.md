@@ -34,11 +34,11 @@ Clear **FTL Installation Folder** and save to return to automatic detection.
 
 ## Managing saves
 
-- **Quick Save** copies the active save into the selected folder using a name like `Lanius_B_2026-11-28_143025.sav`. The grayed-out **Active Save Details** field shows details from `continue.sav`, such as `Lanius Cruiser, Layout A, Sector 6`. Choose **Save As** to enter a custom name in a blank field. Custom names still get a timestamp.
+- **Quick Save** copies the active save into the selected folder using a name like `Lanius_B_2026-11-28_143025.sav`. **Active Save** shows the current ship, layout, and sector. **Save As** opens an editable name with the same default format as Quick Save. The app adds the `.sav` extension automatically.
 - **Autosaves** run while the manager is open. The manager checks the active file for changes, waits for the configured minimum interval between autosaves, and keeps recent snapshots in `Autosaves`. Autosaves use the same default name with an `Autosave_` prefix.
 - **Search and filters** help find archived runs by filename, folder, or parsed save details. Select a run to see its details and open **Ship Layout** when layout data is available.
 - **Crew stats** appear when you hover over a crew member in the save details. The tooltip shows saved health, skill XP, and run counters such as repairs and combat kills.
-- **Load** replaces the active `continue.sav` with the selected archive copy. Return to FTL’s main menu before restoring a run. With **Create Backup Before Loading Save** enabled, the manager first copies the current active save to a `PreLoad_*.sav` file in `Autosaves`.
+- **Load** replaces the active `continue.sav` with the selected archive copy. Return to FTL’s main menu before restoring a run. The confirmation includes **Back up the current active save first**. It starts checked by default and creates a `PreLoad_*.sav` in `Autosaves` when an active save exists. You can change the default in **Settings → General**.
 
 **Reloading in FTL:** You can leave the game open between save updates and restores. Choose **CONTINUE** from FTL’s main menu to load the updated save immediately.
 

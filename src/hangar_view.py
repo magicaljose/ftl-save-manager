@@ -15,8 +15,8 @@ from .ui_theme import HANGAR_INK, HANGAR_RIM, MINT, SHELL, HangarButton
 PANEL = "#211b1b"
 ICON_WELL = "#79615f"
 NAMEPLATE = "#292422"
-EDGE = "#78938c"
-GREEN = "#69ef79"
+POWER_WELL = "#302728"
+GREEN = "#42ff50"
 DIM = "#465e53"
 DAMAGE = "#d98364"
 BATTERY = "#ffe36a"
@@ -171,20 +171,28 @@ def build_power_strip(parent, loadout, systems, status, art=None):
                   font="TkFixedFont", padding=(6, 0)).pack(side="left")
 
     capacity = max(record.level for record in records)
-    step = max(3, min(5, 48 // max(1, capacity)))
-    height = max(70, capacity * step + 43)
+    icon_size, icon_bottom = 36, 3
+    width, pip_width, pip_height, step = 42, 18, 7, 9
+    stack_height = (capacity - 1) * step + pip_height
+    height = max(82, icon_bottom + icon_size + 3 + stack_height + 14)
+    center = width // 2
+    icon_y = height - icon_bottom - icon_size // 2
+    pip_bottom = height - icon_bottom - icon_size - 3
     for record in records:
-        card = tk.Canvas(row, width=40, height=height, bg=PANEL,
-                         highlightthickness=0, takefocus=True)
-        card.pack(side="left", padx=1)
-        card.create_polygon(1, 6, 6, 1, 34, 1, 39, 6, 39, height - 6,
-                            34, height - 1, 6, height - 1, 1, height - 6,
-                            fill=PANEL, outline=EDGE)
+        card = tk.Canvas(row, width=width, height=height, bg=SHELL,
+                         highlightthickness=0, borderwidth=0, takefocus=True)
+        card.pack(side="left")
+        card.create_polygon(
+            1, 6, 6, 1, width - 6, 1, width - 1, 6,
+            width - 1, height - 6, width - 6, height - 1,
+            6, height - 1, 1, height - 6,
+            fill=POWER_WELL, outline=HANGAR_RIM, width=2,
+        )
         damage = max(0, min(record.damage, record.level))
         usable = record.level - damage
         passive = record.type in SUBSYSTEMS
         for bar in range(record.level):
-            y = height - 40 - step * bar
+            bottom = pip_bottom - step * bar
             if bar >= usable:
                 color = DAMAGE
             elif passive or bar < record.power:
@@ -193,14 +201,22 @@ def build_power_strip(parent, loadout, systems, status, art=None):
                 color = BATTERY
             else:
                 color = DIM
-            card.create_rectangle(10, y, 30, y + step - 2, fill=color, width=0)
-        icon = art.sprite(f"img/icons/s_{record.type}_green2.png", size=34) if art else None
+            card.create_rectangle(
+                center - pip_width // 2, bottom - pip_height, center + pip_width // 2, bottom,
+                fill=color, width=0,
+            )
+        # The center of the source sprite contains the glyph; the outer area is glow.
+        icon = art.sprite(
+            f"img/icons/s_{record.type}_green2.png", crop=(16, 16, 48, 48), size=icon_size
+        ) if art else None
         if icon:
-            card.create_image(20, height - 19, image=icon)
+            card.create_image(center, icon_y, image=icon)
             card.image = icon
         else:
-            card.create_oval(10, height - 24, 30, height - 4, outline=GREEN)
-            card.create_text(20, height - 14, text=SYSTEM_BADGES.get(record.type, "?"),
+            radius = icon_size // 2 - 2
+            card.create_oval(center - radius, icon_y - radius, center + radius,
+                             icon_y + radius, outline=GREEN)
+            card.create_text(center, icon_y, text=SYSTEM_BADGES.get(record.type, "?"),
                              fill=GREEN, font="TkFixedFont")
         name = SYSTEM_NAMES.get(record.type, record.type)
         detail = f"{name} · Level {record.level}"

@@ -4,7 +4,6 @@ import tkinter as tk
 import webbrowser
 from tkinter import filedialog, font, ttk
 from tkinter import messagebox
-from tkinter import simpledialog
 
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from .config import (
 )
 
 from .save_manager import SaveManager, backup_profile
+from .save_metadata import parse_file
 
 from .ftl_archive import FtlArchive, find_archive
 from .game_launcher import find_game_executable, launch_game
@@ -292,6 +292,7 @@ class FTLSaveManagerApp:
         )
 
         self.build_buttons()
+        self.build_toolbar()
         self.build_status_frame()
         self.build_save_frame()
         self.build_details_panel()
@@ -311,22 +312,24 @@ class FTLSaveManagerApp:
         body.pack(fill="both", expand=True)
         return body
 
+    def build_toolbar(self):
+        toolbar = self.main_section(fill="x", pady=(6, 4))
+        HangarButton(toolbar, text="Launch FTL", command=self.launch_ftl).pack(side="left")
+        HangarButton(toolbar, text="About", command=self.open_about).pack(side="right")
+        HangarButton(toolbar, text="Settings", command=self.open_settings).pack(
+            side="right", padx=(0, 5)
+        )
+
     def build_status_frame(self):
+        status = self.main_section("ACTIVE SAVE", fill="x", pady=(0, 4))
 
-        frame = self.main_section("ACTIVE SAVE", fill="x", pady=(6, 4))
-
-        actions = ttk.Frame(frame)
-        actions.pack(side="right", padx=10, pady=5)
-        HangarButton(actions, text="Launch FTL", command=self.launch_ftl).pack(
-            side="left", padx=(0, 5)
+        save_info = ttk.Frame(status)
+        save_info.pack(anchor="w", padx=10)
+        ttk.Label(save_info, textvariable=self.save_name_var).pack(side="left")
+        self.active_layout_button = HangarButton(
+            save_info, text="Ship Layout", command=self.open_active_layout_window
         )
-        HangarButton(actions, text="Settings", command=self.open_settings).pack(
-            side="left", padx=(0, 5)
-        )
-        HangarButton(actions, text="About", command=self.open_about).pack(side="left")
-
-        status = ttk.Frame(frame)
-        status.pack(side="left", fill="x", expand=True)
+        self.active_layout_button.pack(side="left", padx=(8, 0))
 
         active_path = (
             self.save_manager.active_save
@@ -432,25 +435,14 @@ class FTLSaveManagerApp:
 
     def build_save_frame(self):
 
-        frame = self.main_section("SAVE", fill="x", pady=(0, 4))
-
-        ttk.Label(frame, text="Active Save Details").grid(
-            row=0, column=0, padx=5, pady=4, sticky="w"
-        )
-
-        ttk.Entry(
-            frame,
-            textvariable=self.save_name_var,
-            width=38,
-            state="disabled"
-        ).grid(row=0, column=1, padx=5, pady=4, sticky="w")
+        frame = self.main_section("SAVE NEW COPY", fill="x", pady=(0, 4))
 
         ttk.Label(
             frame,
             text="Folder"
         ).grid(
             row=0,
-            column=2,
+            column=0,
             padx=5,
             pady=4
         )
@@ -468,7 +460,7 @@ class FTLSaveManagerApp:
 
         self.folder_combo.grid(
             row=0,
-            column=3,
+            column=1,
             padx=5,
             pady=4
         )
@@ -479,7 +471,7 @@ class FTLSaveManagerApp:
             command=self.quick_save
         ).grid(
             row=0,
-            column=4,
+            column=2,
             padx=5
         )
 
@@ -489,7 +481,7 @@ class FTLSaveManagerApp:
             command=self.save_as
         ).grid(
             row=0,
-            column=5,
+            column=3,
             padx=5
         )
 
@@ -776,16 +768,44 @@ class FTLSaveManagerApp:
 
     def save_as(self):
 
-        name = simpledialog.askstring(
-            "Save As",
-            "Save Name:",
-            parent=self.root
-        )
-
-        if not name or not name.strip():
+        try:
+            name = self.save_manager.suggest_manual_save_name()
+        except OSError as exc:
+            messagebox.showerror("Save Failed", str(exc), parent=self.root)
             return
 
-        self.save_to_selected_folder(name.strip())
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Save As")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+
+        border = ttk.Frame(dialog, style="HangarGroup.TFrame", padding=5)
+        border.pack(fill="both", expand=True, padx=6, pady=6)
+        frame = ttk.Frame(border, style="HangarWell.TFrame", padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Save name").pack(anchor="w")
+        name_var = tk.StringVar(master=dialog, value=name)
+        entry = ttk.Entry(frame, textvariable=name_var, width=56)
+        entry.pack(fill="x", pady=(5, 10))
+        entry.icursor("end")
+
+        def save():
+            name = name_var.get().strip()
+            if name:
+                dialog.destroy()
+                self.save_to_selected_folder(name)
+
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x")
+        HangarButton(buttons, text="Save", command=save).pack(side="right")
+        HangarButton(buttons, text="Cancel", command=dialog.destroy).pack(
+            side="right", padx=(0, 5)
+        )
+        dialog.bind("<Return>", lambda event: save())
+        dialog.bind("<Escape>", lambda event: dialog.destroy())
+        dialog.wait_visibility()
+        dialog.grab_set()
+        entry.focus_set()
 
     # ============================================================
     # Selection Helpers
@@ -861,6 +881,16 @@ class FTLSaveManagerApp:
             return
 
         self.details_var.set(
+            f"{self.ship_details(meta)}\n\n"
+            f"File Size:    {selected['size_kb']} KB\n"
+            f"Folder:       {selected['folder']}"
+        )
+
+        self.set_layout_meta(meta)
+
+    @staticmethod
+    def ship_details(meta):
+        return (
             f"Ship:         {meta.ship_class} ({meta.layout})\n"
             f"Ship Name:    {meta.ship_name}\n"
             f"Sector:       {meta.sector}\n"
@@ -869,12 +899,8 @@ class FTLSaveManagerApp:
             f"Scrap:        {meta.scrap if meta.scrap is not None else '?'}\n"
             f"Fuel:         {meta.fuel if meta.fuel is not None else '?'}\n"
             f"Missiles:     {meta.missiles if meta.missiles is not None else '?'}\n"
-            f"Drone Parts:  {meta.drone_parts if meta.drone_parts is not None else '?'}\n\n"
-            f"File Size:    {selected['size_kb']} KB\n"
-            f"Folder:       {selected['folder']}"
+            f"Drone Parts:  {meta.drone_parts if meta.drone_parts is not None else '?'}"
         )
-
-        self.set_layout_meta(meta)
 
     # ============================================================
     # Game archive and crew art
@@ -985,28 +1011,10 @@ class FTLSaveManagerApp:
 
         archive = self.get_crew_archive()
         if archive is not None:
-            if self.blueprints is None:
-                self.blueprints = load_blueprints(archive)
-            if self.hangar_blueprints is None:
-                self.hangar_blueprints = read_hangar_blueprints(archive)
             try:
-                layout, systems, installed, certain = load_ship_layout(
-                    archive, self.blueprints, meta.blueprint_id, meta.gfx_name
-                )
+                self.selected_layout = self.load_layout_data(archive, meta, self.selected_save_path)
             except (LayoutUnavailable, OSError) as error:
                 self.layout_error = str(error)
-            else:
-                loadout = None
-                try:
-                    loadout = read_ship_loadout(
-                        self.selected_save_path, meta.blueprint_id, systems, layout
-                    )
-                except SaveReadError as error:
-                    print("SAVE SYSTEMS UNREADABLE:", error)
-                if loadout is not None:
-                    installed = {record.type for record in loadout.systems}
-                    certain = True
-                self.selected_layout = layout, systems, installed, certain, loadout
 
         names, slots, icons = self.hangar_blueprints or ({}, {}, {})
         installed = self.selected_layout[2] if self.selected_layout else set()
@@ -1016,6 +1024,24 @@ class FTLSaveManagerApp:
             names, slots.get(meta.blueprint_id, {}), art=self.hangar_art,
             icons=icons, crew_tooltip=CrewTooltip, compact=True
         )
+
+    def load_layout_data(self, archive, meta, save_path):
+        if self.blueprints is None:
+            self.blueprints = load_blueprints(archive)
+        if self.hangar_blueprints is None:
+            self.hangar_blueprints = read_hangar_blueprints(archive)
+        layout, systems, installed, certain = load_ship_layout(
+            archive, self.blueprints, meta.blueprint_id, meta.gfx_name
+        )
+        try:
+            loadout = read_ship_loadout(save_path, meta.blueprint_id, systems, layout)
+        except SaveReadError as error:
+            print("SAVE SYSTEMS UNREADABLE:", error)
+            loadout = None
+        if loadout is not None:
+            installed = {record.type for record in loadout.systems}
+            certain = True
+        return layout, systems, installed, certain, loadout
 
     def hangar_crew(self, meta):
         if meta.crew is None:
@@ -1040,20 +1066,45 @@ class FTLSaveManagerApp:
         if meta is None:
             return
         if self.crew_archive is None:
-            messagebox.showinfo(
-                "Ship Layout",
-                "The FTL game data file (ftl.dat) was not found.\n"
-                "Set it in Settings > Paths.", parent=self.root
-            )
+            self.show_missing_layout_archive()
             return
         if self.selected_layout is None:
-            messagebox.showinfo(
-                "Ship Layout", f"No layout is available for this ship.\n\n{self.layout_error}",
-                parent=self.root
-            )
+            self.show_layout_unavailable(self.layout_error)
             return
+        self.show_layout_window(meta, self.selected_layout, self.details_var.get())
 
-        layout, systems, installed, certain, loadout = self.selected_layout
+    def open_active_layout_window(self):
+        path = self.save_manager.active_save
+        meta = parse_file(path)
+        if meta is None or not meta.blueprint_id:
+            self.show_layout_unavailable("The current active save could not be read.")
+            return
+        archive = self.get_crew_archive()
+        if archive is None:
+            self.show_missing_layout_archive()
+            return
+        try:
+            layout_data = self.load_layout_data(archive, meta, path)
+        except (LayoutUnavailable, OSError) as error:
+            self.show_layout_unavailable(error)
+            return
+        self.show_layout_window(meta, layout_data, self.ship_details(meta))
+
+    def show_missing_layout_archive(self):
+        messagebox.showinfo(
+            "Ship Layout",
+            "The FTL game data file (ftl.dat) was not found.\n"
+            "Set it in Settings > Paths.", parent=self.root
+        )
+
+    def show_layout_unavailable(self, detail):
+        messagebox.showinfo(
+            "Ship Layout", f"No layout is available for this ship.\n\n{detail}",
+            parent=self.root
+        )
+
+    def show_layout_window(self, meta, layout_data, details):
+        layout, systems, installed, certain, loadout = layout_data
         records = None
         if loadout is not None:
             records = {}
@@ -1067,7 +1118,7 @@ class FTLSaveManagerApp:
             records=records, loadout=loadout,
             crew=self.hangar_crew(meta), ship_name=meta.ship_name or meta.ship_class,
             equipment_names=names, equipment_slots=slots.get(meta.blueprint_id),
-            details=self.details_var.get(), art=self.hangar_art,
+            details=details, art=self.hangar_art,
             equipment_icons=icons, crew_tooltip=CrewTooltip
         )
 
@@ -1304,35 +1355,43 @@ class FTLSaveManagerApp:
         if not self.selected_save_path:
             return
 
-        answer = messagebox.askyesno(
-            "Load Save",
-            (
-                f"Load:\n\n"
-                f"{self.selected_save_path.name}\n\n"
-                f"The current continue.sav "
-                f"will be backed up first."
-            )
-        )
+        save_path = self.selected_save_path
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Load Save")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
 
-        if not answer:
-            return
+        border = ttk.Frame(dialog, style="HangarGroup.TFrame", padding=5)
+        border.pack(fill="both", expand=True, padx=6, pady=6)
+        frame = ttk.Frame(border, style="HangarWell.TFrame", padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Replace the active save with this archived run?").pack(anchor="w")
+        ttk.Label(frame, text=save_path.name, wraplength=420).pack(anchor="w", pady=(4, 10))
 
-        try:
+        backup = tk.BooleanVar(master=dialog, value=self.config.get("backup_before_load", True))
+        ttk.Checkbutton(
+            frame, text="Back up the current active save first", variable=backup
+        ).pack(anchor="w", pady=(0, 12))
 
-            self.save_manager.load_save(
-                self.selected_save_path
-            )
+        def load():
+            create_backup = backup.get()
+            dialog.destroy()
+            try:
+                self.save_manager.load_save(save_path, backup_before_load=create_backup)
+                self.refresh_active_status()
+                self.status_var.set("Save loaded.")
+            except Exception as ex:
+                messagebox.showerror("Load Failed", str(ex), parent=self.root)
 
-            self.status_var.set(
-                "Save loaded."
-            )
-
-        except Exception as ex:
-
-            messagebox.showerror(
-                "Load Failed",
-                str(ex)
-            )
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x")
+        HangarButton(buttons, text="Load", command=load).pack(side="right")
+        cancel = HangarButton(buttons, text="Cancel", command=dialog.destroy)
+        cancel.pack(side="right", padx=(0, 5))
+        dialog.bind("<Escape>", lambda event: dialog.destroy())
+        dialog.wait_visibility()
+        dialog.grab_set()
+        cancel.focus_set()
 
     def double_click_load(self, event):
 
@@ -1592,9 +1651,9 @@ class FTLSaveManagerApp:
     # ============================================================
 
     def refresh_save_name(self):
-        self.save_name_var.set(
-            self.save_manager.active_save_details()
-        )
+        details = self.save_manager.active_save_details()
+        self.save_name_var.set(details)
+        self.active_layout_button.configure(state="normal" if details else "disabled")
 
     def refresh_active_status(self):
         self.refresh_save_name()

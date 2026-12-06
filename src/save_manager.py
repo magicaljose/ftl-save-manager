@@ -266,6 +266,12 @@ class SaveManager:
             return "Unknown save details"
         return f"{meta.ship_class}, Layout {meta.layout}, Sector {meta.sector}"
 
+    def suggest_manual_save_name(self):
+        if not self.active_save.is_file():
+            raise FileNotFoundError(f"Active save not found: {self.active_save}")
+        meta = save_metadata.parse_file(self.active_save)
+        return Path(save_metadata.build_filename(meta, self.timestamp())).stem
+
     def create_manual_save(
         self,
         save_name=None,
@@ -374,8 +380,11 @@ class SaveManager:
             if save_name is None:
                 filename = save_metadata.build_filename(meta, stamp, prefix)
             else:
-                name = self.sanitize_filename(save_name) or "FTL_Save"
-                filename = f"{name}_{stamp}.sav"
+                name = self.sanitize_filename(save_name)
+                if name.lower().endswith(".sav"):
+                    name = name[:-4]
+                name = name.rstrip(". ") or "FTL_Save"
+                filename = f"{name}.sav"
 
             destination = self.unique_path(folder / filename)
             for attempt in range(COPY_RETRY_COUNT):
@@ -475,7 +484,7 @@ class SaveManager:
         except Exception:
             pass
 
-    def load_save(self, save_path):
+    def load_save(self, save_path, *, backup_before_load=None):
 
         save_path = Path(save_path)
 
@@ -485,10 +494,9 @@ class SaveManager:
                 save_path
             )
 
-        if self.config.get(
-            "backup_before_load",
-            True
-        ):
+        if backup_before_load is None:
+            backup_before_load = self.config.get("backup_before_load", True)
+        if backup_before_load:
             self.create_preload_backup()
 
         self.safe_copy(

@@ -138,7 +138,7 @@ class SettingsDialog(tk.Toplevel):
 
         ttk.Checkbutton(
             frame,
-            text="Create Backup Before Loading Save",
+            text="Check the load backup option by default",
             variable=self.backup_before_load_var
         ).grid(
             row=3,

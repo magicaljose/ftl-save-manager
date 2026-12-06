@@ -31,7 +31,6 @@ class HangarButton(ttk.Button):
 
 def apply_theme(root):
     shell = SHELL
-    panel = "#1b2222"
     field = "#111818"
     mint = MINT
     edge = "#80a49c"
@@ -52,7 +51,7 @@ def apply_theme(root):
     chrome = (fixed.actual("family"), 10, "bold")
 
     style.configure(".", background=shell, foreground=mint, bordercolor=edge,
-                    lightcolor=panel, darkcolor=panel, troughcolor=field,
+                    lightcolor=shell, darkcolor=shell, troughcolor=field,
                     selectbackground=yellow, selectforeground=ink,
                     focuscolor=edge, font="TkFixedFont")
     style.configure("TLabelframe", borderwidth=3, relief="solid")
@@ -61,7 +60,10 @@ def apply_theme(root):
     style.configure("TEntry", fieldbackground=field, insertcolor=mint, padding=4, font="TkFixedFont")
     style.configure("TCombobox", fieldbackground=field, arrowcolor=mint, padding=3, font="TkFixedFont")
     style.map("TCombobox", fieldbackground=[("readonly", field)])
-    style.configure("Treeview", background=panel, fieldbackground=panel,
+    style.configure("TCheckbutton", background=shell, indicatorbackground=field)
+    style.map("TCheckbutton", background=[("active", shell), ("focus", shell)],
+              indicatorbackground=[("disabled", shell), ("selected", mint), ("!selected", field)])
+    style.configure("Treeview", background=shell, fieldbackground=shell,
                     rowheight=max(23, fixed.metrics("linespace") + 5), borderwidth=2,
                     font="TkFixedFont")
     style.map("Treeview", background=[("selected", yellow)],
@@ -125,7 +127,7 @@ def apply_theme(root):
         (0, 8, "#9fccc1", "#abd7cb", "#90bcb2"),
         (1, 7, "#507a76", "#618b85", "#416864"),
         (3, 5, "#294340", "#375450", "#253d3b"),
-        (4, 4, panel, panel, panel),
+        (4, 4, shell, shell, shell),
         background=HANGAR_RIM,
     )
     root.hangar_faces = (panel_face, normal, highlighted, pressed, disabled, group_face, well_face)
