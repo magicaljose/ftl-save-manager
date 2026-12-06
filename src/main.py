@@ -1,6 +1,7 @@
 import base64
 import sys
 import tkinter as tk
+import webbrowser
 from tkinter import filedialog, font, ttk
 from tkinter import messagebox
 from tkinter import simpledialog
@@ -319,7 +320,10 @@ class FTLSaveManagerApp:
         HangarButton(actions, text="Launch FTL", command=self.launch_ftl).pack(
             side="left", padx=(0, 5)
         )
-        HangarButton(actions, text="Settings", command=self.open_settings).pack(side="left")
+        HangarButton(actions, text="Settings", command=self.open_settings).pack(
+            side="left", padx=(0, 5)
+        )
+        HangarButton(actions, text="About", command=self.open_about).pack(side="left")
 
         status = ttk.Frame(frame)
         status.pack(side="left", fill="x", expand=True)
@@ -359,6 +363,46 @@ class FTLSaveManagerApp:
         )
 
         self.refresh_active_status()
+
+    def open_about(self):
+        dialog = tk.Toplevel(self.root)
+        dialog.title(f"About {APP_NAME}")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+
+        frame = ttk.Frame(dialog, style="HangarGroup.TFrame", padding=6)
+        frame.pack(fill="both", expand=True, padx=10, pady=10)
+        heading = section_title(frame, "ABOUT")
+        style_section_title(heading, self.hangar_art)
+
+        body = ttk.Frame(frame, style="HangarWell.TFrame", padding=14)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text=APP_NAME).pack(anchor="w")
+        ttk.Label(body, text=f"Version {APP_VERSION}").pack(anchor="w", pady=(0, 10))
+        ttk.Label(
+            body, text="Archive, inspect, and restore runs from FTL: Faster Than Light.",
+            wraplength=380, justify="left"
+        ).pack(anchor="w")
+
+        ttk.Label(body, text="Project by magicaljose").pack(anchor="w", pady=(10, 0))
+        ttk.Label(
+            body, text="FTL: Faster Than Light and its artwork are by Subset Games. "
+                       "Artwork is loaded from your installed copy of FTL.",
+            wraplength=380, justify="left"
+        ).pack(anchor="w", pady=(4, 0))
+
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=(12, 0))
+        HangarButton(
+            actions, text="GitHub",
+            command=lambda: webbrowser.open("https://github.com/magicaljose/ftl-save-manager")
+        ).pack(side="left")
+        close_button = HangarButton(actions, text="Close", command=dialog.destroy)
+        close_button.pack(side="right")
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+        dialog.wait_visibility()
+        dialog.grab_set()
+        close_button.focus_set()
 
     def launch_ftl(self):
         configured = (self.config.get("game_executable_path") or "").strip()
