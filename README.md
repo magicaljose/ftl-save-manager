@@ -6,7 +6,7 @@ A Python/Tkinter desktop app for archiving and restoring runs from *FTL: Faster 
 
 ## Getting started
 
-1. [Run the app from source](#running-from-source) or [build and launch a desktop package](#building-desktop-packages-from-source) for your operating system.
+1. Open [GitHub Releases](https://github.com/magicaljose/ftl-save-manager/releases), download the package under **Assets** for your operating system and processor, then extract it and launch FTL Save Manager. On macOS, choose `arm64` for Apple Silicon or `x86_64` for Intel. You can also [run the app from source](#running-from-source) or [build a desktop package](#building-desktop-packages-from-source).
 2. On first launch, confirm the default save archive folder or choose another. The app creates `Autosaves` inside the folder you select. In **Settings → Paths**, select your active `continue.sav`. If it's missing, resume or start a run in FTL, then use **Save & Quit** to create it.
 3. For a custom game location, set **FTL Installation Folder** under **Settings → Paths**. The app uses it to find the launcher and the game data for ship art, crew portraits, and ship layouts. Leave it blank to check common installation locations. If the app can't find the data on startup, it offers to open the Paths tab.
 4. Click **Launch FTL** next to **Settings** to start the game. See [Launching FTL](#launching-ftl) if you need to set the game path manually.
@@ -140,3 +140,7 @@ The Python package lives in [`src/`](src/). The standalone [asset extraction uti
 | `save_metadata.py`, `save_systems.py` | Save metadata, its cache, and installed ship systems |
 | `ftl_archive.py` | Reading assets from the game's data archive |
 | `ship_layout.py`, `ship_art.py`, `layout_window.py` | Ship blueprint parsing, artwork, and the interactive layout window |
+
+## About
+
+Project by [magicaljose](https://github.com/magicaljose). *FTL: Faster Than Light* and its artwork are by Subset Games. FTL Save Manager loads the artwork from your installed copy of the game. Click **About** next to **Settings** to see the app version and credits.
