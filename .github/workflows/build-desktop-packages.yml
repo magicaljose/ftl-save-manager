@@ -14,6 +14,7 @@ on:
         options:
           - all
           - macos-arm64
+          - macos-x86_64
 
 permissions:
   contents: read
@@ -23,11 +24,11 @@ jobs:
     if: inputs.platforms == 'all'
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_ref }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           architecture: x64
@@ -46,7 +47,7 @@ jobs:
             throw "The build did not produce FTLSaveManager.exe."
           }
           tar.exe -a -cf "dist/FTLSaveManager-$version-windows-x64.zip" -C dist FTLSaveManager
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows-x64
           path: dist/FTLSaveManager-*-windows-x64.zip
@@ -56,7 +57,7 @@ jobs:
     if: inputs.platforms == 'all'
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_ref }}
           persist-credentials: false
@@ -73,7 +74,7 @@ jobs:
           version=$(.venv/bin/python -c 'from src.version import APP_VERSION; print(APP_VERSION)')
           test -x dist/FTLSaveManager/FTLSaveManager
           tar -czf "dist/FTLSaveManager-$version-linux-x64.tar.gz" -C dist FTLSaveManager
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: linux-x64
           path: dist/FTLSaveManager-*-linux-x64.tar.gz
@@ -83,12 +84,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(inputs.platforms == 'all' && '["arm64","x86_64"]' || '["arm64"]') }}
+        arch: ${{ fromJSON(inputs.platforms == 'all' && '["arm64","x86_64"]' || inputs.platforms == 'macos-x86_64' && '["x86_64"]' || '["arm64"]') }}
     runs-on: ${{ matrix.arch == 'arm64' && 'macos-15' || 'macos-15-intel' }}
     env:
       FSM_MAC_ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_ref }}
           persist-credentials: false
@@ -96,8 +97,14 @@ jobs:
         shell: bash
         run: |
           test "$(uname -m)" = "$FSM_MAC_ARCH"
-          brew install python-tk@3.13
-          "$(brew --prefix python@3.13)/bin/python3.13" -m venv "$RUNNER_TEMP/fsm-venv"
+          if [[ "$FSM_MAC_ARCH" == x86_64 ]]; then
+            # The Intel image already ships python.org Python and Tcl/Tk.
+            python=/Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+          else
+            brew install python-tk@3.13
+            python="$(brew --prefix python@3.13)/bin/python3.13"
+          fi
+          "$python" -m venv "$RUNNER_TEMP/fsm-venv"
           "$RUNNER_TEMP/fsm-venv/bin/python" -c 'import os, platform, tkinter; assert platform.machine() == os.environ["FSM_MAC_ARCH"] and tkinter.TkVersion >= 8.6'
           "$RUNNER_TEMP/fsm-venv/bin/python" -m pip install -r requirements-build.txt
       - name: Build, package, and verify
@@ -116,7 +123,7 @@ jobs:
           mkdir check
           ditto -x -k "$archive" check
           codesign --verify --deep --strict check/FTLSaveManager.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: macos-${{ matrix.arch }}
           path: dist/FTLSaveManager-*-macos-${{ matrix.arch }}.zip
