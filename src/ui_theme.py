@@ -1,5 +1,6 @@
 """Hangar-inspired Tk styling shared by the save manager windows."""
 
+import sys
 from tkinter import PhotoImage, font, ttk
 
 
@@ -76,6 +77,20 @@ def apply_theme(root):
               foreground=[("selected", ink)])
     style.configure("Status.TLabel", background=field, foreground=muted,
                     padding=(10, 4))
+
+    if sys.platform == "win32":
+        # Tk's image borders tile their center across the widget. Large
+        # panels make Windows repaints prohibitively expensive.
+        style.configure("HangarGroup.TFrame", background=HANGAR_RIM,
+                        borderwidth=3, relief="solid")
+        style.configure("HangarWell.TFrame", background=shell,
+                        borderwidth=3, relief="sunken")
+        for name, fill in (("TButton", mint), ("Primary.TButton", yellow)):
+            style.configure(name, background=fill, foreground=ink,
+                            font=chrome, padding=(12, 5), focuscolor=ink)
+            style.map(name, background=[("disabled", "#354240"), ("active", yellow)],
+                      foreground=[("disabled", muted)])
+        return
 
     # Nine-slice faces preserve the angled corners and bevel when stretched.
     def beveled_face(*layers, background=None):

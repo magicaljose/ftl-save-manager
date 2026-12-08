@@ -69,7 +69,9 @@ def find_archive(game_folder="", *, legacy_archive=""):
 
     folders = (Path(game_folder).expanduser(),) if game_folder else ()
     if not game_folder or legacy_archive:
-        folders += CANDIDATE_DIRS if sys.platform == "win32" else additional_game_dirs()
+        folders += additional_game_dirs()
+        if sys.platform == "win32":
+            folders += CANDIDATE_DIRS
     names = CANDIDATE_FILES
     if sys.platform.startswith("linux"):
         names = LINUX_CANDIDATE_FILES + names

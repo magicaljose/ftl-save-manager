@@ -69,8 +69,27 @@ def default_archive_root():
     return default_active_save().parent / "Saves"
 
 
+def _windows_gog_game_dirs():
+    import winreg
+
+    key_path = r"SOFTWARE\GOG.com\Games\1207659102"
+    folders = []
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+            try:
+                with winreg.OpenKey(hive, key_path, 0, winreg.KEY_READ | view) as key:
+                    path, _ = winreg.QueryValueEx(key, "path")
+            except OSError:
+                continue
+            if isinstance(path, str) and path.strip():
+                folders.append(Path(os.path.expandvars(path.strip())))
+    return tuple(dict.fromkeys(folders))
+
+
 def additional_game_dirs():
     game = "FTL Faster Than Light"
+    if sys.platform == "win32":
+        return _windows_gog_game_dirs()
     if sys.platform == "darwin":
         steam = HOME / "Library" / "Application Support" / "Steam"
         return (

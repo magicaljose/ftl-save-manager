@@ -400,10 +400,11 @@ class MetaCache:
     def _key(self, path) -> str:
         return os.path.relpath(str(path), self.root).replace("\\", "/")
 
-    def get(self, path) -> Optional[SaveMeta]:
+    def get(self, path, st=None) -> Optional[SaveMeta]:
         path = str(path)
         try:
-            st = os.stat(path)
+            if st is None:
+                st = os.stat(path)
         except OSError:
             return None
         k = self._key(path)

@@ -2,6 +2,7 @@ import base64
 import sys
 import tkinter as tk
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from tkinter import filedialog, font, ttk
 from tkinter import messagebox
 
@@ -175,6 +176,11 @@ class FTLSaveManagerApp:
         # Last archive scan.  Typing in the search box filters this list
         # in memory; Refresh and file operations rescan.
         self.all_saves = []
+        self.save_folders = ["."]
+        self.archive_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="save-library")
+        self.archive_scan = None
+        self.archive_scan_pending = False
+        self.archive_poll = None
 
         # The game archive is opened the first time an icon is needed.
         self.crew_icons = {}
@@ -448,13 +454,13 @@ class FTLSaveManagerApp:
         )
 
         self.folder_var = tk.StringVar(
-            value=self.save_manager.default_save_folder()
+            value=self.config.get("default_folder", ".")
         )
 
         self.folder_combo = ttk.Combobox(
             frame,
             textvariable=self.folder_var,
-            values=self.save_manager.get_folders(),
+            values=self.save_folders,
             width=25
         )
 
@@ -1164,17 +1170,50 @@ class FTLSaveManagerApp:
 
         values = [
             "All"
-        ] + self.save_manager.get_folders()
+        ] + self.save_folders
 
         self.filter_combo["values"] = values
 
     def refresh_tree(self, rescan=True):
-        self.hide_save_preview()
-        self.update_filter_values()
+        if rescan:
+            if self.archive_scan is not None:
+                self.archive_scan_pending = True
+                return
+            self.archive_scan = self.archive_executor.submit(self.save_manager.scan_library)
+            self.archive_poll = self.root.after(25, self.finish_archive_scan)
+            return
+        self.render_save_tree()
 
-        self.folder_combo["values"] = (
-            self.save_manager.get_folders()
-        )
+    def finish_archive_scan(self):
+        if not self.archive_scan.done():
+            self.archive_poll = self.root.after(25, self.finish_archive_scan)
+            return
+
+        scan = self.archive_scan
+        self.archive_scan = None
+        self.archive_poll = None
+        if self.archive_scan_pending:
+            self.archive_scan_pending = False
+            self.refresh_tree()
+            return
+
+        try:
+            self.all_saves, self.save_folders = scan.result()
+        except OSError as error:
+            self.status_var.set(f"Could not refresh save archive: {error}")
+            return
+
+        self.update_filter_values()
+        self.folder_combo["values"] = self.save_folders
+        if self.folder_var.get() not in self.save_folders:
+            self.folder_var.set(".")
+        if self.folder_filter_var.get() not in ("All", *self.save_folders):
+            self.folder_filter_var.set("All")
+        self.render_save_tree()
+        self.refresh_active_status()
+
+    def render_save_tree(self):
+        self.hide_save_preview()
 
         self.selected_save_path = None
 
@@ -1186,17 +1225,11 @@ class FTLSaveManagerApp:
 
             self.set_layout_meta(None)
 
-        for item in self.tree.get_children():
-
-            self.tree.delete(item)
+        self.tree.delete(*self.tree.get_children())
 
         search_text = (
             self.search_var.get()
         )
-
-        if rescan:
-
-            self.all_saves = self.save_manager.scan_saves()
 
         # Copy: the sort below works in place and must not reorder
         # the cached scan.
@@ -1261,8 +1294,6 @@ class FTLSaveManagerApp:
 
         self.update_sort_headings()
 
-        self.refresh_active_status()
-
     # ============================================================
     # Sorting
     # ============================================================
@@ -1323,7 +1354,7 @@ class FTLSaveManagerApp:
                 "sector"
             )
 
-        self.refresh_tree()
+        self.refresh_tree(rescan=False)
 
     def update_sort_headings(self):
 
@@ -1749,9 +1780,10 @@ class FTLSaveManagerApp:
             self.config
         )
 
-        self.folder_var.set(
-            self.save_manager.default_save_folder()
-        )
+        self.all_saves = []
+        self.save_folders = ["."]
+        self.folder_var.set(self.config.get("default_folder", "."))
+        self.render_save_tree()
 
         self.refresh_tree()
 
@@ -1760,14 +1792,17 @@ class FTLSaveManagerApp:
     # ============================================================
 
     def on_close(self):
-
+        if self.archive_poll is not None:
+            self.root.after_cancel(self.archive_poll)
+        self.archive_executor.shutdown(wait=False, cancel_futures=True)
         self.save_window_state()
 
         save_config(
             self.config
         )
 
-        self.save_manager.flush_cache()
+        if self.archive_scan is None or self.archive_scan.done():
+            self.save_manager.flush_cache()
 
         self.root.destroy()
 

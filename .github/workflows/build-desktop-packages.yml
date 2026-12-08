@@ -47,10 +47,10 @@ jobs:
             throw "The build did not produce FTLSaveManager.exe."
           }
           tar.exe -a -cf "dist/FTLSaveManager-$version-windows-x64.zip" -C dist FTLSaveManager
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
-          name: windows-x64
           path: dist/FTLSaveManager-*-windows-x64.zip
+          archive: false
           if-no-files-found: error
 
   linux:

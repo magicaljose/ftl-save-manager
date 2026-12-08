@@ -149,6 +149,9 @@ class SaveManager:
 
         raise last_exception
 
+    def scan_library(self):
+        return self.scan_saves(), self.get_folders()
+
     def scan_saves(self):
 
         saves = []
@@ -181,7 +184,7 @@ class SaveManager:
                         # SaveMeta or None. Stat-only on a cache hit;
                         # a file is parsed once, then remembered.
                         #
-                        "meta": self.get_meta(file)
+                        "meta": self.get_meta(file, stat)
                     }
                 )
 
@@ -201,10 +204,10 @@ class SaveManager:
 
         return saves
 
-    def get_meta(self, path):
+    def get_meta(self, path, stat=None):
 
         try:
-            return self.meta_cache.get(path)
+            return self.meta_cache.get(path, stat)
         except Exception:
             return None
 
