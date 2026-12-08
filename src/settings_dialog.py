@@ -3,7 +3,7 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 from .config import DEFAULT_CONFIG, save_config
-from .save_manager import backup_profile
+from .save_manager import PROFILE_BACKUP_FOLDER, backup_profile, restore_profile
 from .ui_theme import HangarButton
 
 
@@ -279,9 +279,14 @@ class SettingsDialog(tk.Toplevel):
             text="Copies ae_prof.sav to the Profile Backups folder in your save archive.",
         ).grid(row=1, column=0, sticky="w", pady=(4, 8))
 
+        profile_buttons = ttk.Frame(profile_frame)
+        profile_buttons.grid(row=2, column=0, sticky="w")
         HangarButton(
-            profile_frame, text="Back Up Now", command=self.back_up_profile
-        ).grid(row=2, column=0, sticky="w")
+            profile_buttons, text="Back Up Now", lettering_width=200, command=self.back_up_profile
+        ).pack(side="left")
+        HangarButton(
+            profile_buttons, text="Restore Profile", lettering_width=200, command=self.restore_profile_backup
+        ).pack(side="left", padx=(8, 0))
 
         self.profile_backup_status = tk.StringVar()
         ttk.Label(
@@ -303,6 +308,40 @@ class SettingsDialog(tk.Toplevel):
             return
 
         self.profile_backup_status.set(f"Backed up to Profile Backups/{backup.name}")
+
+    def restore_profile_backup(self):
+        archive_root = self.archive_root_var.get().strip()
+        active_save = self.active_save_var.get().strip()
+        if not archive_root or not active_save:
+            messagebox.showerror(
+                "Restore Profile", "Set the archive root and continue.sav location in the Paths tab.",
+                parent=self,
+            )
+            return
+        folder = Path(archive_root).expanduser() / PROFILE_BACKUP_FOLDER
+        if not folder.is_dir():
+            messagebox.showinfo("Restore Profile", "No Profile Backups folder exists yet.", parent=self)
+            return
+        selected = filedialog.askopenfilename(
+            parent=self, title="Choose an FTL profile backup", initialdir=folder,
+            filetypes=[("FTL profile backups", "ae_prof*.sav")],
+        )
+        if not selected:
+            return
+        if not messagebox.askyesno(
+            "Restore Profile",
+            f"Close FTL before restoring.\n\nRestore {Path(selected).name}? "
+            "The current profile will be backed up first if it contains data.",
+            default=messagebox.NO, parent=self,
+        ):
+            return
+        try:
+            destination = restore_profile(active_save, archive_root, selected)
+        except (OSError, ValueError) as exc:
+            self.profile_backup_status.set("")
+            messagebox.showerror("Restore Profile Failed", str(exc), parent=self)
+            return
+        self.profile_backup_status.set(f"Restored {destination} from {Path(selected).name}.")
 
     # ============================================================
     # Paths

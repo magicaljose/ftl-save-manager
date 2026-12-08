@@ -13,19 +13,20 @@ HANGAR_INK = "#172e2d"
 class HangarButton(ttk.Button):
     """A standard ttk button with the game's bitmap lettering when available."""
 
-    def __init__(self, master, *, lettering_height=0, **options):
+    def __init__(self, master, *, lettering_height=0, lettering_width=144, **options):
         super().__init__(master, **options)
         self.lettering_height = lettering_height
+        self.lettering_width = lettering_width
         self.refresh_lettering(getattr(self._root(), "hangar_art", None))
 
     def refresh_lettering(self, art):
         text = self.cget("text").upper()
-        normal = art.heading(text, color=HANGAR_INK, max_width=144, min_height=self.lettering_height) if art else None
+        normal = art.heading(text, color=HANGAR_INK, max_width=self.lettering_width, min_height=self.lettering_height) if art else None
         if normal is None:
             self.configure(image="", compound="none")
             self.lettering = ()
             return
-        disabled = art.heading(text, color="#a5b9b3", max_width=144, min_height=self.lettering_height)
+        disabled = art.heading(text, color="#a5b9b3", max_width=self.lettering_width, min_height=self.lettering_height)
         self.lettering = (normal, disabled)
         self.configure(image=(normal, "disabled", disabled), compound="image")
 

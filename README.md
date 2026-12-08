@@ -65,6 +65,9 @@ at the configured check interval while it is open. Profile backups have no
 automatic retention limit and work independently of run autosaves.
 
 The manager looks for `ae_prof.sav` next to the configured `continue.sav` path.
+To restore a backup, close FTL, then select **Restore Profile** in the same
+section and choose a file from **Profile Backups**. The manager backs up the
+current profile first if it contains data.
 
 ## Running from source
 

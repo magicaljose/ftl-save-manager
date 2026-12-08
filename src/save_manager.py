@@ -49,6 +49,37 @@ def backup_profile(active_save_path, archive_root, *, only_if_changed=False):
     return destination
 
 
+def restore_profile(active_save_path, archive_root, backup_path):
+    """Restore an archived profile, preserving the previous profile first."""
+    if not active_save_path:
+        raise ValueError("Set the FTL continue.sav location in the Paths tab.")
+    folder = (Path(archive_root).expanduser() / PROFILE_BACKUP_FOLDER).resolve()
+    source = Path(backup_path).expanduser().resolve()
+    name = source.name.casefold()
+    if source.parent != folder or not (
+        name == "ae_prof.sav" or name.startswith("ae_prof_") and name.endswith(".sav")
+    ):
+        raise ValueError("Select an ae_prof.sav backup from the Profile Backups folder.")
+    content = source.read_bytes()
+    if not content:
+        raise ValueError(f"FTL profile backup is empty: {source}")
+
+    destination = Path(active_save_path).expanduser().with_name("ae_prof.sav")
+    if destination.exists() and destination.stat().st_size:
+        backup_profile(active_save_path, archive_root)
+
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=destination.parent, suffix=".partial", delete=False) as staged:
+            temporary = Path(staged.name)
+            staged.write(content)
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return destination
+
+
 class SaveManager:
 
     def __init__(self, config):
