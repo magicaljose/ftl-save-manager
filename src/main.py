@@ -162,6 +162,9 @@ class FTLSaveManagerApp:
         self.root = root
 
         self.config = load_config() if config is None else config
+        self.traditional_ui = self.config.get("ui_mode") == "Traditional"
+        if not self.traditional_ui:
+            apply_theme(root)
 
         self.save_manager = SaveManager(
             self.config
@@ -310,6 +313,10 @@ class FTLSaveManagerApp:
     # ============================================================
 
     def main_section(self, title=None, **pack):
+        if self.traditional_ui:
+            section = ttk.LabelFrame(self.root, text=title, padding=6) if title else ttk.Frame(self.root, padding=4)
+            section.pack(padx=10, **pack)
+            return section
         outer = ttk.Frame(self.root, style="HangarGroup.TFrame", padding=(5, 4))
         outer.pack(padx=10, **pack)
         if title:
@@ -643,11 +650,14 @@ class FTLSaveManagerApp:
 
     def show_save_preview(self, row, pointer_x, pointer_y):
         self.save_hover_job = None
-        if row != self.save_hover_row or not self.tree.exists(row) or not self.hangar_art:
+        if row != self.save_hover_row or not self.tree.exists(row):
             return
         path = Path(self.tree.item(row, "tags")[0])
         meta = next((save.get("meta") for save in self.visible_saves if save["path"] == path), None)
         if meta is None:
+            return
+        self.ensure_hangar_art()
+        if self.hangar_art is None:
             return
         gfx = meta.gfx_name
         if not gfx:
@@ -683,6 +693,9 @@ class FTLSaveManagerApp:
         self.details_var = tk.StringVar(
             value="No save selected."
         )
+        if self.traditional_ui:
+            self.build_traditional_details(frame)
+            return
         actions = ttk.Frame(frame, padding=(10, 4))
         actions.pack(fill="x")
         self.layout_button = HangarButton(
@@ -695,6 +708,87 @@ class FTLSaveManagerApp:
         ).pack(side="right", padx=(0, 6))
         self.selected_ship = ttk.Label(actions, text="No save selected.")
         self.selected_ship.pack(side="left")
+
+    def build_traditional_details(self, frame):
+        self.ship_preview_size = (300, 180)
+        ship_column = ttk.Frame(frame)
+        ship_column.pack(side="right", padx=10, pady=6)
+        picture = ttk.Frame(ship_column, width=300, height=180)
+        picture.pack()
+        self.traditional_ship = ttk.Label(picture)
+        self.traditional_ship.place(relx=0.5, rely=0.5, anchor="center")
+        self.missing_ship_image = tk.PhotoImage(
+            master=self.root, file=str(IMAGES_DIR / "missing_ship_300x180.png")
+        ) if (IMAGES_DIR / "missing_ship_300x180.png").is_file() else None
+        self.layout_button = ttk.Button(
+            ship_column, text="Ship Layout", state="disabled", command=self.open_layout_window
+        )
+        self.layout_button.pack(fill="x", pady=(6, 0))
+
+        details = ttk.Frame(frame)
+        details.pack(side="left", fill="y", padx=10, pady=6)
+        ttk.Label(details, textvariable=self.details_var, justify="left", font="TkFixedFont").pack(
+            anchor="nw"
+        )
+        ttk.Button(details, text="Raw Details", command=lambda: show_raw_details(
+            self.root, self.details_var.get()
+        )).pack(anchor="w", pady=(6, 0))
+
+        self.traditional_crew = ttk.Frame(frame, width=1, height=1)
+        self.traditional_crew.grid_propagate(False)
+        self.traditional_crew.grid_anchor("center")
+        self.traditional_crew.pack(side="left", fill="both", expand=True, padx=10, pady=6)
+        self.traditional_crew.bind("<Configure>", self.layout_traditional_crew)
+        self.traditional_crew_labels = []
+        self.traditional_crew_columns = 0
+
+    def show_traditional_details(self, meta):
+        photo = None
+        if meta is not None:
+            self.ensure_hangar_art()
+            if self.hangar_art is not None:
+                gfx = meta.gfx_name
+                if not gfx:
+                    if self.blueprints is None:
+                        self.blueprints = load_blueprints(self.crew_archive)
+                    gfx = self.blueprints.get(meta.blueprint_id, ("",))[0]
+                photo = self.hangar_art.ship(gfx, self.ship_preview_size)
+        if self.selected_save_path is not None and photo is None:
+            photo = self.missing_ship_image
+        self.traditional_ship.configure(image=photo or "")
+
+        for label in self.traditional_crew_labels:
+            label.destroy()
+        self.traditional_crew_labels.clear()
+        self.traditional_crew_columns = 0
+        for member in (meta.crew or ()) if meta is not None else ():
+            label = ttk.Label(
+                self.traditional_crew, image=self.get_crew_icon(member.race), compound="top",
+                text=f"{member.name}\n[{crew_species(member.race)}]", justify="center",
+                anchor="center", wraplength=90,
+            )
+            CrewTooltip(label, member)
+            self.traditional_crew_labels.append(label)
+        self.layout_traditional_crew()
+
+    def layout_traditional_crew(self, event=None):
+        labels = self.traditional_crew_labels
+        if not labels:
+            self.traditional_crew.configure(height=1)
+            return
+        tile_width = max(label.winfo_reqwidth() for label in labels) + 8
+        width = event.width if event is not None else self.traditional_crew.winfo_width()
+        columns = min(len(labels), max(1, width // tile_width))
+        if columns == self.traditional_crew_columns:
+            return
+        self.traditional_crew_columns = columns
+        for index, label in enumerate(labels):
+            row, column = divmod(index, columns)
+            remaining = len(labels) - row * columns
+            shift = max(0, columns - remaining)
+            label.grid(row=row, column=2 * column + shift, columnspan=2, padx=4, pady=2)
+        rows = (len(labels) + columns - 1) // columns
+        self.traditional_crew.configure(height=rows * (max(label.winfo_reqheight() for label in labels) + 4))
 
 
     # ============================================================
@@ -986,10 +1080,15 @@ class FTLSaveManagerApp:
 
             return None
 
-    def refresh_section_headings(self):
+    def ensure_hangar_art(self):
         archive = self.get_crew_archive()
         if archive is not None and self.hangar_art is None:
             self.hangar_art = HangarArt(self.root, archive)
+
+    def refresh_section_headings(self):
+        if self.traditional_ui:
+            return
+        self.ensure_hangar_art()
         self.root.hangar_art = self.hangar_art
         for label in self.section_titles:
             style_section_title(label, self.hangar_art)
@@ -1006,8 +1105,11 @@ class FTLSaveManagerApp:
         self.selected_layout = None
         self.layout_error = None
         self.layout_button.configure(state="normal" if meta and meta.blueprint_id else "disabled")
+        if self.traditional_ui:
+            self.show_traditional_details(meta)
+            return
         name = (meta.ship_name or meta.ship_class) if meta else self.details_var.get()
-        lettering = self.hangar_art.heading(name, hollow=False) if meta and self.hangar_art else None
+        lettering = self.hangar_art.heading(name, hollow=False) if meta and self.hangar_art and not self.traditional_ui else None
         self.selected_ship.configure(text=name, image=lettering or "")
         if self.selected_panels is not None:
             self.selected_panels.destroy()
@@ -1071,6 +1173,9 @@ class FTLSaveManagerApp:
         meta = self.layout_meta
         if meta is None:
             return
+        if self.traditional_ui:
+            self.show_save_layout(meta, self.selected_save_path, self.details_var.get())
+            return
         if self.crew_archive is None:
             self.show_missing_layout_archive()
             return
@@ -1085,6 +1190,9 @@ class FTLSaveManagerApp:
         if meta is None or not meta.blueprint_id:
             self.show_layout_unavailable("The current active save could not be read.")
             return
+        self.show_save_layout(meta, path, self.ship_details(meta))
+
+    def show_save_layout(self, meta, path, details):
         archive = self.get_crew_archive()
         if archive is None:
             self.show_missing_layout_archive()
@@ -1094,7 +1202,8 @@ class FTLSaveManagerApp:
         except (LayoutUnavailable, OSError) as error:
             self.show_layout_unavailable(error)
             return
-        self.show_layout_window(meta, layout_data, self.ship_details(meta))
+        self.ensure_hangar_art()
+        self.show_layout_window(meta, layout_data, details)
 
     def show_missing_layout_archive(self):
         messagebox.showinfo(
@@ -1144,7 +1253,7 @@ class FTLSaveManagerApp:
 
                 print("MISSING CREW IMAGE NOT FOUND:", IMAGES_DIR / MISSING_CREW_NAME)
 
-                self.missing_crew_icon = self.blank_crew_icon
+                self.missing_crew_icon = tk.PhotoImage(master=self.root, width=CREW_ICON_SIZE, height=CREW_ICON_SIZE)
 
         return self.missing_crew_icon
 
@@ -1832,7 +1941,6 @@ def choose_first_run_config(root):
 
 def main():
     root = tk.Tk()
-    apply_theme(root)
     if sys.platform == "win32" and APP_ICON.is_file():
         root.iconbitmap(default=str(APP_ICON))
 

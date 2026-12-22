@@ -99,6 +99,14 @@ class SettingsDialog(tk.Toplevel):
     def build_general_tab(self):
 
         frame = self.general_tab
+        self.ui_mode_var = tk.StringVar(value=self.config_data.get("ui_mode", "Hangar"))
+        ttk.Label(frame, text="Main window appearance (applies after restart)").grid(
+            row=4, column=0, sticky="w", padx=10, pady=(12, 4)
+        )
+        ttk.Combobox(
+            frame, textvariable=self.ui_mode_var, values=("Hangar", "Traditional"),
+            state="readonly", width=20,
+        ).grid(row=5, column=0, sticky="w", padx=10)
 
         default_folder = self.config_data.get("default_folder", ".")
         self.default_folder_var = tk.StringVar(
@@ -533,6 +541,7 @@ class SettingsDialog(tk.Toplevel):
 
         if not self.validate():
             return
+        self.config_data["ui_mode"] = self.ui_mode_var.get()
 
         self.config_data[
             "default_folder"

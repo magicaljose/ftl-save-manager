@@ -69,6 +69,17 @@ To restore a backup, close FTL, then select **Restore Profile** in the same
 section and choose a file from **Profile Backups**. The manager backs up the
 current profile first if it contains data.
 
+## Main window appearance
+
+Open **Settings → General** and choose a **Main window appearance**.
+
+- **Hangar** is the default and shows the graphical loadout in the main window.
+- **Traditional** shows the selected save's stats, crew portraits, and ship
+  image with standard controls. Select **Ship Layout** below the ship image to
+  open the detailed view.
+
+Click **Save** in Settings and restart FTL Save Manager to apply the change.
+
 ## Running from source
 
 Use Python with Tkinter available. Pillow enables higher-quality thumbnails and the full ship art view.

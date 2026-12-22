@@ -25,6 +25,7 @@ CREW_DIR = (
 )
 
 DEFAULT_CONFIG = {
+    "ui_mode": "Hangar",
     "active_save_path": str(default_active_save()),
     "archive_root": str(default_archive_root()),
 
