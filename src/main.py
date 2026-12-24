@@ -572,7 +572,8 @@ class FTLSaveManagerApp:
         self.tree = ttk.Treeview(
             tree_frame,
             columns=columns,
-            show="headings"
+            show="headings",
+            selectmode="extended"
         )
 
         fixed = font.nametofont("TkFixedFont", self.root)
@@ -927,9 +928,8 @@ class FTLSaveManagerApp:
 
             return
 
-        item = self.tree.item(
-            selection[0]
-        )
+        focused = self.tree.focus()
+        item = self.tree.item(focused if focused in selection else selection[0])
 
         self.selected_save_path = Path(
             item["tags"][0]
@@ -1494,6 +1494,9 @@ class FTLSaveManagerApp:
 
         if not self.selected_save_path:
             return
+        if len(self.tree.selection()) != 1:
+            messagebox.showinfo("Load Save", "Select one save to load.", parent=self.root)
+            return
 
         save_path = self.selected_save_path
         dialog = tk.Toplevel(self.root)
@@ -1535,61 +1538,56 @@ class FTLSaveManagerApp:
 
     def double_click_load(self, event):
 
-        self.load_selected()
+        row = self.tree.identify_row(event.y)
+        if row and self.tree.selection() == (row,):
+            self.load_selected()
+
+    def selected_archive_paths(self):
+        return tuple(Path(self.tree.item(row, "tags")[0]) for row in self.tree.selection())
+
+    def apply_to_saves(self, paths, operation):
+        failures = []
+        for path in paths:
+            try:
+                operation(path)
+            except OSError as error:
+                failures.append(f"{path.name}: {error}")
+        self.refresh_tree()
+        return len(paths) - len(failures), failures
 
     def delete_selected(self):
-
-        if not self.selected_save_path:
+        paths = self.selected_archive_paths()
+        if not paths:
             return
 
-        answer = messagebox.askyesno(
-            "Delete Save",
-            f"Delete {self.selected_save_path.name}?"
-        )
-
-        if not answer:
+        target = paths[0].name if len(paths) == 1 else f"{len(paths)} selected saves"
+        if not messagebox.askyesno("Delete Saves", f"Permanently delete {target}?",
+                                   default="no", parent=self.root):
             return
 
-        try:
-
-            self.save_manager.delete_save(
-                self.selected_save_path
-            )
-
-            self.selected_save_path = None
-
-            self.refresh_tree()
-
-            self.status_var.set(
-                "Save deleted."
-            )
-
-        except Exception as ex:
-
-            messagebox.showerror(
-                "Delete Failed",
-                str(ex)
-            )
+        count, failures = self.apply_to_saves(paths, self.save_manager.delete_save)
+        self.status_var.set(f"Deleted {count} of {len(paths)} selected.")
+        if failures:
+            messagebox.showerror("Delete Failed", "\n".join(failures), parent=self.root)
 
     def move_selected(self):
-
-        if not self.selected_save_path:
-
-            messagebox.showinfo(
-                "No Save Selected",
-                "Select a save first."
-            )
-
+        paths = self.selected_archive_paths()
+        if not paths:
+            messagebox.showinfo("No Save Selected", "Select a save first.", parent=self.root)
             return
 
         dialog = tk.Toplevel(self.root)
 
-        dialog.title("Move Save")
-        dialog.geometry("420x240")
+        dialog.title("Move Saves")
         dialog.resizable(False, False)
 
         dialog.transient(self.root)
         dialog.grab_set()
+
+        target = paths[0].name if len(paths) == 1 else f"{len(paths)} selected saves"
+        ttk.Label(dialog, text=f"You're about to move {target}.", wraplength=400).pack(
+            anchor="w", padx=15, pady=(12, 0)
+        )
 
         ttk.Label(
             dialog,
@@ -1686,31 +1684,13 @@ class FTLSaveManagerApp:
 
                 return
 
-            try:
-
-                self.save_manager.create_folder(
-                    target_folder
-                )
-
-                self.save_manager.move_save(
-                    self.selected_save_path,
-                    target_folder
-                )
-
-                dialog.destroy()
-
-                self.refresh_tree()
-
-                self.status_var.set(
-                    f"Moved to {target_folder}"
-                )
-
-            except Exception as ex:
-
-                messagebox.showerror(
-                    "Move Failed",
-                    str(ex)
-                )
+            count, failures = self.apply_to_saves(
+                paths, lambda path: self.save_manager.move_save(path, target_folder)
+            )
+            dialog.destroy()
+            self.status_var.set(f"Moved {count} of {len(paths)} selected to {target_folder}.")
+            if failures:
+                messagebox.showerror("Move Failed", "\n".join(failures), parent=self.root)
 
         HangarButton(
             button_frame,

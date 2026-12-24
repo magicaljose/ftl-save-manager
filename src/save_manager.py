@@ -580,6 +580,10 @@ class SaveManager:
             save_path.name
         )
 
+        if destination.resolve() == save_path.resolve():
+            return save_path
+        destination = self.unique_path(destination)
+
         moved = Path(
             shutil.move(
                 str(save_path),

@@ -190,7 +190,7 @@ class LayoutWindow(tk.Toplevel):
         self.rooms_visible = not self.rooms_visible
         self.hover_room = None
         self.rooms_button.configure(text="Hide Rooms" if self.rooms_visible else "Show Rooms")
-        self.rooms_button.refresh_lettering(self.hangar_art)
+        self.rooms_button.refresh_lettering(getattr(self._root(), "hangar_art", None))
         self.status_var.set("Hover over a room or system." if self.rooms_visible else "Rooms hidden.")
         self.schedule_redraw()
 
