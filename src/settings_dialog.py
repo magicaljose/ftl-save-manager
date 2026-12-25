@@ -18,8 +18,7 @@ class SettingsDialog(tk.Toplevel):
         self.save_folders = save_folders
 
         self.title("Settings")
-        self.geometry("700x500")
-        self.resizable(False, False)
+        self.minsize(700, 500)
 
         self.transient(parent)
         self.grab_set()
@@ -34,12 +33,10 @@ class SettingsDialog(tk.Toplevel):
 
         notebook = ttk.Notebook(self)
 
-        notebook.pack(
-            fill="both",
-            expand=True,
-            padx=10,
-            pady=10
-        )
+        # Only the tabs shrink when space is tight. Keep the actions visible.
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        notebook.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
 
         self.general_tab = ttk.Frame(notebook)
         self.autosave_tab = ttk.Frame(notebook)
@@ -69,11 +66,7 @@ class SettingsDialog(tk.Toplevel):
 
         button_frame = ttk.Frame(self)
 
-        button_frame.pack(
-            fill="x",
-            padx=10,
-            pady=(0, 10)
-        )
+        button_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 10))
 
         HangarButton(
             button_frame,
