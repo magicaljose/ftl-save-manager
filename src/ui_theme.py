@@ -10,6 +10,68 @@ HANGAR_RIM = "#ebf5e5"
 HANGAR_INK = "#172e2d"
 
 
+class HoverTooltip:
+    def __init__(self, widget, text, *, wraplength=0):
+        self.widget = widget
+        self.pending = None
+        self.popup = None
+        self.text = text
+        self.wraplength = wraplength
+        widget.bind("<Enter>", self.schedule)
+        widget.bind("<Leave>", self.leave)
+        for event in ("<ButtonPress>", "<Unmap>", "<Destroy>"):
+            widget.bind(event, self.hide)
+
+    def leave(self, event):
+        # Moving between a card's child elements stays inside the card.
+        left, top = self.widget.winfo_rootx(), self.widget.winfo_rooty()
+        if (left <= event.x_root < left + self.widget.winfo_width()
+                and top <= event.y_root < top + self.widget.winfo_height()):
+            return
+        self.hide()
+
+    def schedule(self, event):
+        self.hide()
+        self.pending = self.widget.after(400, self.show)
+
+    def show(self):
+        self.pending = None
+        owner = self.widget.winfo_toplevel()
+        # Keep the tooltip in the owning window so showing it cannot steal
+        # activation from Ship Layout or trigger a synthetic Leave event.
+        popup = self.popup = ttk.Label(owner, text=self.text, justify="left",
+                                      padding=(10, 8), relief="solid", borderwidth=1,
+                                      wraplength=self.wraplength)
+        width, height = popup.winfo_reqwidth(), popup.winfo_reqheight()
+        left = self.widget.winfo_rootx() - owner.winfo_rootx()
+        top = self.widget.winfo_rooty() - owner.winfo_rooty()
+        right = left + self.widget.winfo_width()
+        bottom = top + self.widget.winfo_height()
+        max_x = max(0, owner.winfo_width() - width)
+        max_y = max(0, owner.winfo_height() - height)
+        x = min(left, max_x)
+        y = min(top, max_y)
+        gap = 6
+        if top - gap >= height:
+            y = top - gap - height
+        elif bottom + gap <= max_y:
+            y = bottom + gap
+        elif right + gap <= max_x:
+            x = right + gap
+        else:
+            x = max(0, left - gap - width)
+        popup.place(x=x, y=y)
+        popup.lift()
+
+    def hide(self, event=None):
+        if self.pending is not None:
+            self.widget.after_cancel(self.pending)
+            self.pending = None
+        if self.popup is not None:
+            self.popup.destroy()
+            self.popup = None
+
+
 class HangarButton(ttk.Button):
     """A standard ttk button with the game's bitmap lettering when available."""
 

@@ -40,7 +40,7 @@ from .ship_layout import (
 
 from .settings_dialog import SettingsDialog
 from .version import APP_VERSION
-from .ui_theme import HangarButton, apply_theme
+from .ui_theme import HangarButton, HoverTooltip, apply_theme
 
 
 APP_NAME = "FTL Save Manager"
@@ -87,11 +87,8 @@ TREE_COLUMNS = (
 )
 
 
-class CrewTooltip:
+class CrewTooltip(HoverTooltip):
     def __init__(self, widget, member):
-        self.widget = widget
-        self.pending = None
-        self.popup = None
         lines = [f"{member.name} · {crew_species(member.race)}",
                  f"Health  {member.health} HP"]
         if member.skills:
@@ -100,59 +97,7 @@ class CrewTooltip:
         if member.counters:
             lines.append("")
             lines.extend(f"{name}  {value}" for name, value in member.counters.items())
-        self.text = "\n".join(lines)
-        widget.bind("<Enter>", self.schedule)
-        widget.bind("<Leave>", self.leave)
-        for event in ("<ButtonPress>", "<Unmap>", "<Destroy>"):
-            widget.bind(event, self.hide)
-
-    def leave(self, event):
-        # Moving between a card's portrait and caption stays inside the card.
-        left, top = self.widget.winfo_rootx(), self.widget.winfo_rooty()
-        if (left <= event.x_root < left + self.widget.winfo_width()
-                and top <= event.y_root < top + self.widget.winfo_height()):
-            return
-        self.hide()
-
-    def schedule(self, event):
-        self.hide()
-        self.pending = self.widget.after(400, self.show)
-
-    def show(self):
-        self.pending = None
-        owner = self.widget.winfo_toplevel()
-        # Keep the tooltip in the owning window so showing it cannot steal
-        # activation from Ship Layout or trigger a synthetic Leave event.
-        popup = self.popup = ttk.Label(owner, text=self.text, justify="left",
-                                      padding=(10, 8), relief="solid", borderwidth=1)
-        width, height = popup.winfo_reqwidth(), popup.winfo_reqheight()
-        left = self.widget.winfo_rootx() - owner.winfo_rootx()
-        top = self.widget.winfo_rooty() - owner.winfo_rooty()
-        right = left + self.widget.winfo_width()
-        bottom = top + self.widget.winfo_height()
-        max_x = max(0, owner.winfo_width() - width)
-        max_y = max(0, owner.winfo_height() - height)
-        x = min(left, max_x)
-        y = min(top, max_y)
-        gap = 6
-        if top - gap >= height:
-            y = top - gap - height
-        elif bottom + gap <= max_y:
-            y = bottom + gap
-        elif right + gap <= max_x:
-            x = right + gap
-        else:
-            x = max(0, left - gap - width)
-        popup.place(x=x, y=y)
-        popup.lift()
-
-    def hide(self, event=None):
-        if self.pending is not None:
-            self.widget.after_cancel(self.pending)
-            self.pending = None
-        if self.popup is not None:
-            self.popup.destroy()
-            self.popup = None
+        super().__init__(widget, "\n".join(lines))
 
 
 class FTLSaveManagerApp:
@@ -1127,13 +1072,14 @@ class FTLSaveManagerApp:
             except (LayoutUnavailable, OSError) as error:
                 self.layout_error = str(error)
 
-        names, slots, icons = self.hangar_blueprints or ({}, {}, {})
+        names, slots, icons, equipment_details = self.hangar_blueprints or ({}, {}, {}, {})
         installed = self.selected_layout[2] if self.selected_layout else set()
         loadout = self.selected_layout[4] if self.selected_layout else None
         self.selected_panels = build_loadout_panels(
             self.selected_frame, self.hangar_crew(meta), loadout, installed,
             names, slots.get(meta.blueprint_id, {}), art=self.hangar_art,
-            icons=icons, crew_tooltip=CrewTooltip, compact=True
+            icons=icons, equipment_details=equipment_details,
+            crew_tooltip=CrewTooltip, compact=True
         )
 
     def load_layout_data(self, archive, meta, save_path):
@@ -1228,7 +1174,7 @@ class FTLSaveManagerApp:
             records = {}
             for record in loadout.systems:
                 records.setdefault(record.type, record)
-        names, slots, icons = self.hangar_blueprints
+        names, slots, icons, equipment_details = self.hangar_blueprints
         LayoutWindow(
             self.root, f"{meta.ship_name or meta.ship_class} - layout",
             layout, systems, installed, certain, archive=self.crew_archive,
@@ -1237,7 +1183,7 @@ class FTLSaveManagerApp:
             crew=self.hangar_crew(meta), ship_name=meta.ship_name or meta.ship_class,
             equipment_names=names, equipment_slots=slots.get(meta.blueprint_id),
             details=details, art=self.hangar_art,
-            equipment_icons=icons, crew_tooltip=CrewTooltip
+            equipment_icons=icons, equipment_details=equipment_details, crew_tooltip=CrewTooltip
         )
 
     def get_missing_crew_icon(self):

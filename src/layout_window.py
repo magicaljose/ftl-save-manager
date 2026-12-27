@@ -44,7 +44,8 @@ class LayoutWindow(tk.Toplevel):
                  archive=None, layout_name="", gfx_name="",
                  records=None, loadout=None, crew=None,
                  equipment_names=None, equipment_slots=None, details="",
-                 art=None, equipment_icons=None, crew_tooltip=None, ship_name=""):
+                 art=None, equipment_icons=None, crew_tooltip=None, ship_name="",
+                 equipment_details=None):
 
         super().__init__(parent)
 
@@ -127,7 +128,8 @@ class LayoutWindow(tk.Toplevel):
         build_power_strip(self, loadout, systems, self.status_var, art)
         build_loadout_panels(self, crew, loadout, installed,
                              equipment_names or {}, equipment_slots or {},
-                             art=art, icons=equipment_icons, crew_tooltip=crew_tooltip)
+                             art=art, icons=equipment_icons, equipment_details=equipment_details,
+                             crew_tooltip=crew_tooltip)
 
         ttk.Label(
             self,

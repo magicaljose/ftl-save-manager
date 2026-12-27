@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from .hangar_art import EquipmentSprite
 from .ship_layout import BLUEPRINT_FILES, SYSTEM_NAMES
 from .save_systems import SystemRecord
-from .ui_theme import HANGAR_INK, HANGAR_RIM, MINT, SHELL, HangarButton
+from .ui_theme import HANGAR_INK, HANGAR_RIM, MINT, SHELL, HangarButton, HoverTooltip
 
 
 PANEL = "#211b1b"
@@ -38,7 +38,7 @@ PANEL_NAMES = {"weapons": "WEAPONS", "drones": "DRONES",
 
 
 def read_hangar_blueprints(archive):
-    """Equipment display names and ship-specific slot counts from game data."""
+    """Equipment names, details, sprites and ship-specific slot counts from game data."""
     def elements(path):
         raw = archive.read(path)
         if raw is None:
@@ -51,7 +51,7 @@ def read_hangar_blueprints(archive):
 
     strings = {node.get("name"): node.text for node in elements("data/text_blueprints.xml")
                if node.tag == "text" and node.text}
-    names, slots, sprites = {}, {}, {}
+    names, slots, sprites, equipment = {}, {}, {}, {}
     weapons = _weapon_sprites(elements)
     for path in BLUEPRINT_FILES:
         for node in elements(path):
@@ -64,6 +64,7 @@ def read_hangar_blueprints(archive):
                     if value.isdecimal() and 0 <= int(value) <= 8:
                         slots.setdefault(key, {})[kind] = int(value)
             elif node.tag in {"weaponBlueprint", "droneBlueprint", "augBlueprint"}:
+                equipment[key] = node
                 if node.tag == "weaponBlueprint":
                     sprite = weapons.get(node.findtext("weaponArt", "").strip())
                     if sprite:
@@ -75,11 +76,92 @@ def read_hangar_blueprints(archive):
                 for tag in ("short", "title"):
                     label = node.find(tag)
                     if label is not None:
-                        name = (label.text or strings.get(label.get("id"), "")).strip()
+                        name = _blueprint_text(node, tag, strings)
                         if name:
                             names[key] = name
                             break
-    return names, slots, sprites
+    details = {key: _equipment_details(node, strings, equipment)
+               for key, node in equipment.items()}
+    return names, slots, sprites, details
+
+
+def _blueprint_text(node, tag, strings):
+    label = node.find(tag)
+    if label is None:
+        return ""
+    return (label.text or strings.get(label.get("id"), "")).strip()
+
+
+def _weapon_stats(node):
+    stats = []
+    for tag, label in (
+        ("damage", "Base damage"),
+        ("ion", "Ion damage"),
+        ("sysDamage", "System damage modifier"),
+        ("persDamage", "Crew damage modifier"),
+        ("sp", "Shield piercing"),
+        ("length", "Beam length"),
+        ("chargeLevels", "Max charges"),
+        ("missiles", "Missiles per shot"),
+        ("stun", "Stun duration"),
+    ):
+        value = node.findtext(tag, "").strip()
+        if value and (tag == "damage" or value != "0"):
+            stats.append(f"{label}  {value}" + (" s" if tag == "stun" else ""))
+    if node.findtext("type") != "BEAM":
+        shots = node.findtext("shots", "").strip()
+        projectiles = node.findall("projectiles/projectile")
+        if projectiles:
+            try:
+                shots = str(sum(int(p.get("count", "1")) for p in projectiles
+                                if p.get("fake", "false").lower() != "true"))
+            except ValueError:
+                shots = ""
+        if shots:
+            stats.insert(0, f"Shots per volley  {shots}")
+    if node.findtext("hullBust") == "1":
+        stats.append("Double hull damage in systemless rooms")
+    if node.findtext("lockdown") == "1":
+        stats.append("Locks down rooms")
+    return stats
+
+
+def _equipment_details(node, strings, equipment):
+    name = (_blueprint_text(node, "title", strings)
+            or _blueprint_text(node, "short", strings) or node.get("name"))
+    description = (_blueprint_text(node, "desc", strings)
+                   or _blueprint_text(node, "tooltip", strings))
+    lines = [name]
+    if description:
+        lines.extend(("", description))
+    stats = []
+    for tag, label, unit in (
+        ("power", "Power required", ""),
+        ("cost", "Store price", " scrap"),
+    ):
+        value = node.findtext(tag, "").strip()
+        if value:
+            stats.append(f"{label}  {value}{unit}")
+    if node.tag == "weaponBlueprint":
+        cooldown = node.findtext("cooldown", "").strip()
+        if cooldown:
+            stats.append(f"Charge time  {cooldown} s")
+        stats.extend(_weapon_stats(node))
+    elif node.tag == "droneBlueprint":
+        drone_type = node.findtext("type", "").strip()
+        if drone_type:
+            stats.append(f"Type  {drone_type.replace('_', ' ').title()}")
+        if drone_type == "COMBAT":
+            weapon = equipment.get(node.findtext("weaponBlueprint", "").strip())
+            if weapon is not None:
+                stats.extend(_weapon_stats(weapon))
+    elif node.tag == "augBlueprint":
+        stackable = node.findtext("stackable", "").strip().lower()
+        if stackable in {"true", "false"}:
+            stats.append("Stackable  " + ("Yes" if stackable == "true" else "No"))
+    if stats:
+        lines.extend(("", *stats))
+    return "\n".join(lines)
 
 
 def _weapon_sprites(elements):
@@ -233,7 +315,7 @@ def build_power_strip(parent, loadout, systems, status, art=None):
 
 
 def build_loadout_panels(parent, crew, loadout, installed, names, slots,
-                         *, art=None, icons=None, crew_tooltip=None, compact=False):
+                         *, art=None, icons=None, equipment_details=None, crew_tooltip=None, compact=False):
     panels = ttk.Frame(parent, style="HangarGroup.TFrame", padding=(GROUP_PAD_X, 5))
     panels.pack(fill="x", padx=4, pady=(0, 6))
     for column in (1, 3):
@@ -253,6 +335,7 @@ def build_loadout_panels(parent, crew, loadout, installed, names, slots,
                 crew_tooltip(slot, member)
 
     equipment = loadout.equipment if loadout is not None else None
+    equipment_details = equipment_details or {}
     for kind, placement in (
         ("weapons", {"row": 0, "column": 2}),
         ("drones", {"row": 1, "column": 2}),
@@ -279,12 +362,14 @@ def build_loadout_panels(parent, crew, loadout, installed, names, slots,
             item = items[index] if index < len(items) else None
             name = names.get(item, item) if item else ""
             if vertical:
-                _augment_slot(panel, name, index, 186 if compact else 218, art)
+                card = _augment_slot(panel, name, index, 186 if compact else 218, art)
             else:
                 sprite = icons.get(item) if icons else None
                 image = art.equipment(sprite, (68, 40)) if art and sprite else None
-                _slot(panel, name, row=index // 4, column=index % 4, size=(100, 68),
-                      empty=item is None, image=image, icon_height=48)
+                card = _slot(panel, name, row=index // 4, column=index % 4, size=(100, 68),
+                             empty=item is None, image=image, icon_height=48)
+            if item:
+                HoverTooltip(card, equipment_details.get(item, name), wraplength=340)
 
     preferred = COMPACT_PANEL_WIDTHS if compact else PANEL_WIDTHS
 
@@ -391,6 +476,7 @@ def _augment_slot(panel, name, row, width, art):
                                  font="TkFixedFont", fill="#ffffff", width=width - 16)
 
     card.bind("<Configure>", draw)
+    return card
 
 
 def _slot(panel, text, *, row, column, size, icon_height, image=None, empty=False):
