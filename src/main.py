@@ -386,12 +386,15 @@ class FTLSaveManagerApp:
         dialog.transient(self.root)
         dialog.resizable(False, False)
 
-        frame = ttk.Frame(dialog, style="HangarGroup.TFrame", padding=6)
+        if self.traditional_ui:
+            frame = ttk.LabelFrame(dialog, text="ABOUT", padding=6)
+            body = ttk.Frame(frame, padding=14)
+        else:
+            frame = ttk.Frame(dialog, style="HangarGroup.TFrame", padding=6)
+            heading = section_title(frame, "ABOUT")
+            style_section_title(heading, self.hangar_art)
+            body = ttk.Frame(frame, style="HangarWell.TFrame", padding=14)
         frame.pack(fill="both", expand=True, padx=10, pady=10)
-        heading = section_title(frame, "ABOUT")
-        style_section_title(heading, self.hangar_art)
-
-        body = ttk.Frame(frame, style="HangarWell.TFrame", padding=14)
         body.pack(fill="both", expand=True)
         ttk.Label(body, text=APP_NAME).pack(anchor="w")
         ttk.Label(body, text=f"Version {APP_VERSION}").pack(anchor="w", pady=(0, 10))
