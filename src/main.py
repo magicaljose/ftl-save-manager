@@ -128,6 +128,7 @@ class FTLSaveManagerApp:
         self.archive_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="save-library")
         self.archive_scan = None
         self.archive_scan_pending = False
+        self.archive_select_path = None
         self.archive_poll = None
 
         # The game archive is opened the first time an icon is needed.
@@ -778,6 +779,15 @@ class FTLSaveManagerApp:
 
         HangarButton(
             frame,
+            text="Rename",
+            command=self.rename_selected
+        ).pack(
+            side="left",
+            padx=5
+        )
+
+        HangarButton(
+            frame,
             text="Refresh",
             command=self.refresh_tree
         ).pack(
@@ -823,8 +833,15 @@ class FTLSaveManagerApp:
             messagebox.showerror("Save Failed", str(exc), parent=self.root)
             return
 
+        def save(name, dialog):
+            dialog.destroy()
+            self.save_to_selected_folder(name)
+
+        self.prompt_save_name("Save As", name, "Save", save)
+
+    def prompt_save_name(self, title, name, button_text, submit, *, select_all=False):
         dialog = tk.Toplevel(self.root)
-        dialog.title("Save As")
+        dialog.title(title)
         dialog.transient(self.root)
         dialog.resizable(False, False)
 
@@ -837,16 +854,17 @@ class FTLSaveManagerApp:
         entry = ttk.Entry(frame, textvariable=name_var, width=56)
         entry.pack(fill="x", pady=(5, 10))
         entry.icursor("end")
+        if select_all:
+            entry.selection_range(0, "end")
 
         def save():
             name = name_var.get().strip()
             if name:
-                dialog.destroy()
-                self.save_to_selected_folder(name)
+                submit(name, dialog)
 
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x")
-        HangarButton(buttons, text="Save", command=save).pack(side="right")
+        HangarButton(buttons, text=button_text, command=save).pack(side="right")
         HangarButton(buttons, text="Cancel", command=dialog.destroy).pack(
             side="right", padx=(0, 5)
         )
@@ -1255,6 +1273,8 @@ class FTLSaveManagerApp:
             self.refresh_tree()
             return
 
+        select_path = self.archive_select_path
+        self.archive_select_path = None
         try:
             self.all_saves, self.save_folders = scan.result()
         except OSError as error:
@@ -1267,10 +1287,10 @@ class FTLSaveManagerApp:
             self.folder_var.set(".")
         if self.folder_filter_var.get() not in ("All", *self.save_folders):
             self.folder_filter_var.set("All")
-        self.render_save_tree()
+        self.render_save_tree(select_path=select_path)
         self.refresh_active_status()
 
-    def render_save_tree(self):
+    def render_save_tree(self, *, select_path=None):
         self.hide_save_preview()
 
         self.selected_save_path = None
@@ -1325,7 +1345,7 @@ class FTLSaveManagerApp:
 
             meta = save.get("meta")
 
-            self.tree.insert(
+            row = self.tree.insert(
                 "",
                 "end",
                 values=(
@@ -1349,6 +1369,10 @@ class FTLSaveManagerApp:
                     str(save["path"]),
                 )
             )
+            if save["path"] == select_path:
+                self.tree.selection_set(row)
+                self.tree.focus(row)
+                self.tree.see(row)
 
         self.update_sort_headings()
 
@@ -1436,7 +1460,7 @@ class FTLSaveManagerApp:
             )
 
     # ============================================================
-    # Load/Delete/Move
+    # Load/Delete/Move/Rename
     # ============================================================
 
     def load_selected(self):
@@ -1518,6 +1542,28 @@ class FTLSaveManagerApp:
         self.status_var.set(f"Deleted {count} of {len(paths)} selected.")
         if failures:
             messagebox.showerror("Delete Failed", "\n".join(failures), parent=self.root)
+
+    def rename_selected(self):
+        paths = self.selected_archive_paths()
+        if len(paths) != 1:
+            messagebox.showinfo("Rename Save", "Select one save to rename.", parent=self.root)
+            return
+
+        save_path = paths[0]
+
+        def rename(name, dialog):
+            try:
+                renamed = self.save_manager.rename_save(save_path, name)
+            except (OSError, ValueError) as error:
+                messagebox.showerror("Rename Failed", str(error), parent=dialog)
+                return
+            dialog.destroy()
+            if renamed.name != save_path.name:
+                self.archive_select_path = renamed
+                self.refresh_tree()
+                self.status_var.set(f"Renamed save: {renamed.name}")
+
+        self.prompt_save_name("Rename Save", save_path.stem, "Rename", rename, select_all=True)
 
     def move_selected(self):
         paths = self.selected_archive_paths()

@@ -11,6 +11,8 @@ A Python/Tkinter desktop app for archiving and restoring runs from *FTL: Faster 
 3. For a custom game location, set **FTL Installation Folder** under **Settings → Paths**. The app uses it to find the launcher and the game data for ship art, crew portraits, and ship layouts. Leave it blank to check common installation locations. If the app can't find the data on startup, it offers to open the Paths tab.
 4. Click **Launch FTL** next to **Settings** to start the game. See [Launching FTL](#launching-ftl) if you need to set the game path manually.
 
+**macOS release packages:** The downloadable macOS apps are not signed with an Apple Developer ID certificate or notarized. macOS may refuse to open them. If that happens, [run FTL Save Manager from source](#running-from-source) or [build the macOS app locally](#macos).
+
 ## Install and archive locations
 
 The app can run from any folder, including OneDrive. These are suggested install locations and the archive defaults on a fresh setup.
@@ -35,6 +37,7 @@ Clear **FTL Installation Folder** and save to return to automatic detection.
 ## Managing saves
 
 - **Quick Save** copies the active save into the selected folder using a name like `Lanius_B_2026-11-28_143025.sav`. **Active Save** shows the current ship, layout, and sector. **Save As** opens an editable name with the same default format as Quick Save. The app adds the `.sav` extension automatically.
+- **Rename** changes the filename of one selected archived save in its current folder. The existing name is filled in for editing, and the app keeps the `.sav` extension.
 - **Autosaves** run while the manager is open. The manager checks the active file for changes, waits for the configured minimum interval between autosaves, and keeps recent snapshots in `Autosaves`. Autosaves use the same default name with an `Autosave_` prefix.
 - **Search and filters** help find archived runs by filename, folder, or parsed save details. Select a run to see its details and open **Ship Layout** when layout data is available.
 - **Crew stats** appear when you hover over a crew member in the save details. The tooltip shows saved health, skill XP, and run counters such as repairs and combat kills.

@@ -558,6 +558,38 @@ class SaveManager:
 
         self.meta_cache.forget(save_path)
 
+    def rename_save(self, save_path, save_name):
+        """Rename a save in its existing archive folder."""
+        save_path = Path(save_path)
+        if not save_path.is_file():
+            raise FileNotFoundError(save_path)
+        if (not save_path.parent.resolve().is_relative_to(self.archive_root.resolve())
+                or save_path.suffix.lower() != ".sav"
+                or save_path.resolve() == self.active_save.resolve()):
+            raise ValueError("Select an archived save to rename.")
+
+        name = self.sanitize_filename(save_name)
+        if name.lower().endswith(".sav"):
+            name = name[:-4]
+        name = name.rstrip(". ")
+        if not name:
+            raise ValueError("Enter a save name.")
+        if "ae_prof" in name.lower():
+            raise ValueError("That name is reserved for FTL profile saves.")
+
+        destination = save_path.with_name(f"{name}.sav")
+        if destination.name == save_path.name:
+            return save_path
+        if destination.exists() or destination.is_symlink():
+            case_only = (destination.name.casefold() == save_path.name.casefold()
+                         and destination.samefile(save_path))
+            if not case_only:
+                raise FileExistsError(f"A save named {destination.name} already exists.")
+
+        renamed = save_path.rename(destination)
+        self.meta_cache.rename(save_path, renamed)
+        return renamed
+
     def move_save(
         self,
         save_path,
