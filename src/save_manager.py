@@ -1,5 +1,5 @@
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime
 import hashlib
 import shutil
 import time
@@ -35,7 +35,7 @@ def backup_profile(active_save_path, archive_root, *, only_if_changed=False):
             return None
 
     folder.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S.%fZ")
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S.%f")
     with NamedTemporaryFile(dir=folder, suffix=".partial", delete=False) as staged:
         temporary = Path(staged.name)
         destination = folder / f"ae_prof_{timestamp}_{temporary.stem}.sav"
